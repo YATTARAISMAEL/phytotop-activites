@@ -30,7 +30,7 @@ header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.5px}
 header p{margin:2px 0 10px;font-size:12.5px;opacity:.8}
 header .prof{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
 nav{display:flex;gap:2px;overflow-x:auto}
-nav button{flex:1;background:transparent;border:0;color:#cfe3d0;padding:10px 6px;font-size:13.5px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button{flex:1;background:transparent;border:0;color:#cfe3d0;padding:10px 4px;font-size:12.5px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 nav button.on{color:#fff;border-bottom-color:#a5d6a7}
 main{max-width:860px;margin:0 auto;padding:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
@@ -146,6 +146,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
     <button data-tab="form" class="on">Formations</button>
     <button data-tab="visites">Visites</button>
     <button data-tab="missions">Missions</button>
+    <button data-tab="magasin">Magasin</button>
     <button data-tab="listes">Listes</button>
     <button data-tab="contacts">Contacts</button>
   </nav>
@@ -157,6 +158,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
   <section id="tab-form"><div id="fList"></div><div id="fDetail" class="hidden"></div></section>
   <section id="tab-visites" class="hidden"></section>
   <section id="tab-missions" class="hidden"></section>
+  <section id="tab-magasin" class="hidden"></section>
 
   <section id="tab-listes" class="hidden">
     <div class="card">
@@ -562,7 +564,7 @@ let tab="form";
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   tab=b.dataset.tab;
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
-  ["form","visites","missions","listes","contacts"].forEach(t=>$("#tab-"+t).classList.toggle("hidden",t!==tab));
+  ["form","visites","missions","magasin","listes","contacts"].forEach(t=>$("#tab-"+t).classList.toggle("hidden",t!==tab));
   renderAll(); window.scrollTo(0,0);
 });
 // keep what's being typed when data refreshes in the background
@@ -615,6 +617,7 @@ function renderAll(){
   if(tab==="form") preserve("#tab-form", renderForm);
   if(tab==="visites") renderVisites();
   if(tab==="missions"){ preserve("#tab-missions", renderMissions); const t=document.getElementById("apType"); if(t&&t.onchange) t.onchange(); }
+  if(tab==="magasin") preserve("#tab-magasin", renderMagasin);
   if(tab==="listes") renderListes();
   if(tab==="contacts") renderContacts();
 }
@@ -1041,7 +1044,6 @@ function renderMissions(){
     <div class="actions" style="margin-top:12px"><button class="btn sec" id="mPdfM">⬇ Dossiers du mois (PDF)</button><button class="btn ghost" id="mXlsM">⬇ Excel des dépenses</button></div>
   </div>
   ${approCard()}
-  ${magCard()}
   <div class="card flist">${list.length?list.map(m=>`
     <div class="item" data-id="${esc(m.id)}">
       <div><div class="t">${esc(m.destination||"Mission")} <span class="muted">· ${m.retour&&m.retour!==m.depart?`du ${fr(m.depart)} au ${fr(m.retour)}`:fr(m.depart)}</span></div>
@@ -1054,15 +1056,24 @@ function renderMissions(){
   $("#mPdfM").onclick=()=>{ if(!list.length) return toast("Aucune mission ce mois-ci"); exportMission(sel(),"tout",`Missions_${mMonth||"toutes"}.pdf`); };
   $("#mXlsM").onclick=()=>{ if(!list.length) return toast("Aucune mission ce mois-ci"); exportMissionsXls(sel()); };
   S.querySelectorAll(".item").forEach(it=>it.onclick=()=>{ mOpen=it.dataset.id; renderMissions(); window.scrollTo(0,0); });
-  bindApproCard(); bindMagCard();
+  bindApproCard();
 }
 // ================= DEMANDE D'APPROVISIONNEMENT DE MAGASIN =================
-let magOpen=false, magEdit=null, magLines=[];
+let magOpen=false, magEdit=null, magLines=[], magMonth=today().slice(0,7);
+function renderMagasin(){
+  const S=$("#tab-magasin"), L=magasin.filter(a=>!magMonth||(a.dateDemande||"").startsWith(magMonth));
+  S.innerHTML=`<div class="head"><h2>Magasin</h2></div>
+  <div class="card"><label>Mois</label><input type="month" id="mgMonth" value="${esc(magMonth)}">
+    <div class="stats" style="margin-top:10px"><div class="stat"><b>${L.length}</b><span>demande(s)</span></div><div class="stat"><b>${L.reduce((s,a)=>s+magTot(a),0)}</b><span>colis demandés</span></div></div></div>
+  ${magCard()}`;
+  $("#mgMonth").onchange=e=>{ magMonth=e.target.value; renderMagasin(); };
+  bindMagCard();
+}
 const MAG_COLS=[["article","Désignation / article"],["qte","Qté demandée"],["colis","Nbre de colis"],["stockP","Stock physique"],["stockG","Stock Gescom"],["obs","Observation"]];
 const magTot=d=>(d.lignes||[]).reduce((s,l)=>s+num(l.colis),0);
 function magCard(){
   const p=profil||{}, E=magEdit?magasin.find(x=>x.id===magEdit)||null:null;
-  const L=[...magasin].filter(a=>!mMonth||(a.dateDemande||"").startsWith(mMonth)).sort((a,b)=>(b.dateDemande||"").localeCompare(a.dateDemande||""));
+  const L=[...magasin].filter(a=>!magMonth||(a.dateDemande||"").startsWith(magMonth)).sort((a,b)=>(b.dateDemande||"").localeCompare(a.dateDemande||""));
   const arts=[...new Set(magasin.flatMap(m=>(m.lignes||[]).map(l=>l.article)).filter(Boolean))].sort();
   const lineRow=(l,i)=>`<div class="magl" style="border:1px solid #e3e3e3;border-radius:10px;padding:8px;margin-top:8px">
       <div style="display:flex;gap:6px;align-items:center"><b style="min-width:22px">${i+1}.</b><input id="ml_${i}_article" data-ml="${i}" data-f="article" list="magArts" placeholder="Désignation / article" value="${esc(l.article||"")}" style="flex:1"><button class="x" data-mldel="${i}" title="Retirer">×</button></div>
@@ -1078,16 +1089,16 @@ function magCard(){
     <div class="actions" style="margin-top:8px"><button class="btn ghost sm" id="magAddL">+ Ajouter un article</button><span class="muted" id="magTotL">Total colis : ${magTot({lignes:magLines})}</span></div>
     <div class="actions" style="margin-top:10px"><button class="btn" id="magSave">${E?"✓ Enregistrer les modifications et voir le PDF":"✓ Créer et voir le PDF"}</button></div>`:""}
     ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(a=>`<tr><td>${fr(a.dateDemande)}</td><td><b>${esc(a.depart||"")} → ${esc(a.arrivee||"")}</b><div class="muted">${(a.lignes||[]).length} article(s) · ${magTot(a)} colis</div></td>
-      <td style="white-space:nowrap"><button class="btn sm" data-mgpdf="${esc(a.id)}">📤</button> <button class="btn ghost sm" data-mgedit="${esc(a.id)}" title="Modifier">✏</button> <button class="btn ghost sm" data-mgdel="${esc(a.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:(magOpen?"":`<div class="muted">Aucune demande de magasin${mMonth?" ce mois-ci":""}. Touche « + Nouvelle demande » pour commander des produits au dépôt.</div>`)}
+      <td style="white-space:nowrap"><button class="btn sm" data-mgpdf="${esc(a.id)}">📤</button> <button class="btn ghost sm" data-mgedit="${esc(a.id)}" title="Modifier">✏</button> <button class="btn ghost sm" data-mgdel="${esc(a.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:(magOpen?"":`<div class="muted">Aucune demande de magasin${magMonth?" ce mois-ci":""}. Touche « + Nouvelle demande » pour commander des produits au dépôt.</div>`)}
   </div>`;
 }
 function bindMagCard(){
   const tg=document.getElementById("magTog"); if(!tg) return;
   const goTop=()=>setTimeout(()=>{ const c=document.getElementById("magCard"); c&&c.scrollIntoView({block:"start"}); },50);
-  tg.onclick=()=>{ magOpen=!magOpen; magEdit=null; magLines=magOpen?[{},{},{}]:[]; renderMissions(); if(magOpen) goTop(); };
+  tg.onclick=()=>{ magOpen=!magOpen; magEdit=null; magLines=magOpen?[{},{},{}]:[]; renderMagasin(); if(magOpen) goTop(); };
   document.querySelectorAll("[data-ml]").forEach(el=>el.oninput=()=>{ const i=+el.dataset.ml; if(!magLines[i]) magLines[i]={}; magLines[i][el.dataset.f]=el.value; const t=document.getElementById("magTotL"); if(t) t.textContent="Total colis : "+magTot({lignes:magLines}); });
-  document.querySelectorAll("[data-mldel]").forEach(b=>b.onclick=()=>{ magLines.splice(+b.dataset.mldel,1); renderMissions(); });
-  const al=document.getElementById("magAddL"); if(al) al.onclick=()=>{ magLines.push({}); renderMissions(); const el=document.getElementById(`ml_${magLines.length-1}_article`); if(el){ el.scrollIntoView({block:"center"}); el.focus(); } };
+  document.querySelectorAll("[data-mldel]").forEach(b=>b.onclick=()=>{ magLines.splice(+b.dataset.mldel,1); renderMagasin(); });
+  const al=document.getElementById("magAddL"); if(al) al.onclick=()=>{ magLines.push({}); renderMagasin(); const el=document.getElementById(`ml_${magLines.length-1}_article`); if(el){ el.scrollIntoView({block:"center"}); el.focus(); } };
   const sv=document.getElementById("magSave"); if(sv) sv.onclick=()=>{
     const E=magEdit?magasin.find(x=>x.id===magEdit):null;
     const lignes=magLines.map(l=>({article:(l.article||"").trim(),qte:(l.qte||"").trim(),colis:(l.colis||"").trim(),stockP:(l.stockP||"").trim(),stockG:(l.stockG||"").trim(),obs:(l.obs||"").trim()})).filter(l=>l.article||l.qte||l.colis);
@@ -1097,7 +1108,7 @@ function bindMagCard(){
     if(E) a.modifieLe=today();
     magOpen=false; magEdit=null; magLines=[]; saveMag(a); toast(E?"Demande modifiée ✓":"Demande enregistrée ✓"); exportMag(a); };
   document.querySelectorAll("[data-mgpdf]").forEach(b=>b.onclick=()=>{ const a=magasin.find(x=>x.id===b.dataset.mgpdf); if(a) exportMag(a); });
-  document.querySelectorAll("[data-mgedit]").forEach(b=>b.onclick=()=>{ const a=magasin.find(x=>x.id===b.dataset.mgedit); if(!a) return; magEdit=a.id; magOpen=true; magLines=(a.lignes||[]).map(l=>({...l})); renderMissions(); goTop(); });
+  document.querySelectorAll("[data-mgedit]").forEach(b=>b.onclick=()=>{ const a=magasin.find(x=>x.id===b.dataset.mgedit); if(!a) return; magEdit=a.id; magOpen=true; magLines=(a.lignes||[]).map(l=>({...l})); renderMagasin(); goTop(); });
   document.querySelectorAll("[data-mgdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette demande d'approvisionnement de magasin ?")) return; if(magEdit===b.dataset.mgdel){ magEdit=null; magOpen=false; magLines=[]; } delMag(b.dataset.mgdel); });
 }
 function magPage(k,a){
