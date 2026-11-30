@@ -1087,9 +1087,9 @@ function magCard(){
     <datalist id="magArts">${arts.map(a=>`<option value="${esc(a)}">`).join("")}</datalist>
     <div id="magLines">${magLines.map(lineRow).join("")}</div>
     <div class="actions" style="margin-top:8px"><button class="btn ghost sm" id="magAddL">+ Ajouter un article</button><span class="muted" id="magTotL">Total colis : ${magTot({lignes:magLines})}</span></div>
-    <div class="actions" style="margin-top:10px"><button class="btn" id="magSave">${E?"✓ Enregistrer les modifications et voir le PDF":"✓ Créer et voir le PDF"}</button></div>`:""}
-    ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(a=>`<tr><td>${fr(a.dateDemande)}</td><td><b>${esc(a.depart||"")} → ${esc(a.arrivee||"")}</b><div class="muted">${(a.lignes||[]).length} article(s) · ${magTot(a)} colis</div></td>
-      <td style="white-space:nowrap"><button class="btn sm" data-mgpdf="${esc(a.id)}">📤</button> <button class="btn ghost sm" data-mgedit="${esc(a.id)}" title="Modifier">✏</button> <button class="btn ghost sm" data-mgdel="${esc(a.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:(magOpen?"":`<div class="muted">Aucune demande de magasin${magMonth?" ce mois-ci":""}. Touche « + Nouvelle demande » pour commander des produits au dépôt.</div>`)}
+    <div class="actions" style="margin-top:10px"><button class="btn" id="magSave">${E&&!E.brouillon?"✓ Enregistrer les modifications et voir le PDF":"✓ Valider et voir le PDF"}</button><button class="btn ghost" id="magDraft">💾 Enregistrer en brouillon</button></div>`:""}
+    ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(a=>`<tr><td>${fr(a.dateDemande)}</td><td>${a.brouillon?`<span style="background:#fff3cd;color:#8a6d00;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700">BROUILLON</span> `:""}<b>${esc(a.depart||"")} → ${esc(a.arrivee||"")}</b><div class="muted">${(a.lignes||[]).length} article(s) · ${magTot(a)} colis</div></td>
+      <td style="white-space:nowrap">${a.brouillon?`<button class="btn sm" data-mgedit="${esc(a.id)}">✏ Continuer</button>`:`<button class="btn sm" data-mgpdf="${esc(a.id)}">📤</button> <button class="btn ghost sm" data-mgedit="${esc(a.id)}" title="Modifier">✏</button>`} <button class="btn ghost sm" data-mgdel="${esc(a.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:(magOpen?"":`<div class="muted">Aucune demande de magasin${magMonth?" ce mois-ci":""}. Touche « + Nouvelle demande » pour commander des produits au dépôt.</div>`)}
   </div>`;
 }
 function bindMagCard(){
@@ -1099,14 +1099,18 @@ function bindMagCard(){
   document.querySelectorAll("[data-ml]").forEach(el=>el.oninput=()=>{ const i=+el.dataset.ml; if(!magLines[i]) magLines[i]={}; magLines[i][el.dataset.f]=el.value; const t=document.getElementById("magTotL"); if(t) t.textContent="Total colis : "+magTot({lignes:magLines}); });
   document.querySelectorAll("[data-mldel]").forEach(b=>b.onclick=()=>{ magLines.splice(+b.dataset.mldel,1); renderMagasin(); });
   const al=document.getElementById("magAddL"); if(al) al.onclick=()=>{ magLines.push({}); renderMagasin(); const el=document.getElementById(`ml_${magLines.length-1}_article`); if(el){ el.scrollIntoView({block:"center"}); el.focus(); } };
-  const sv=document.getElementById("magSave"); if(sv) sv.onclick=()=>{
+  const collect=draft=>{
     const E=magEdit?magasin.find(x=>x.id===magEdit):null;
-    const lignes=magLines.map(l=>({article:(l.article||"").trim(),qte:(l.qte||"").trim(),colis:(l.colis||"").trim(),stockP:(l.stockP||"").trim(),stockG:(l.stockG||"").trim(),obs:(l.obs||"").trim()})).filter(l=>l.article||l.qte||l.colis);
-    if(!lignes.length) return toast("Ajoute au moins un article");
-    if(lignes.some(l=>!l.article)) return toast("Chaque ligne doit avoir une désignation");
-    const a={...(E||{}),id:E?E.id:uid("mg"),depart:val("mgDep"),arrivee:val("mgArr"),dateDemande:val("mgDD")||today(),dateReception:val("mgDR"),lignes,createdAt:E&&E.createdAt||Date.now()};
+    const lignes=magLines.map(l=>({article:String(l.article||"").trim(),qte:String(l.qte||"").trim(),colis:String(l.colis||"").trim(),stockP:String(l.stockP||"").trim(),stockG:String(l.stockG||"").trim(),obs:String(l.obs||"").trim()})).filter(l=>l.article||l.qte||l.colis||l.stockP||l.stockG||l.obs);
+    if(!draft){ if(!lignes.length){ toast("Ajoute au moins un article"); return null; } if(lignes.some(l=>!l.article)){ toast("Chaque ligne doit avoir une désignation"); return null; } }
+    const a={...(E||{}),id:E?E.id:uid("mg"),depart:val("mgDep"),arrivee:val("mgArr"),dateDemande:val("mgDD")||today(),dateReception:val("mgDR"),lignes,createdAt:E&&E.createdAt||Date.now(),brouillon:!!draft};
     if(E) a.modifieLe=today();
-    magOpen=false; magEdit=null; magLines=[]; saveMag(a); toast(E?"Demande modifiée ✓":"Demande enregistrée ✓"); exportMag(a); };
+    return {a,E};
+  };
+  const sv=document.getElementById("magSave"); if(sv) sv.onclick=()=>{ const c=collect(false); if(!c) return;
+    magOpen=false; magEdit=null; magLines=[]; saveMag(c.a); toast(c.E&&!c.E.brouillon?"Demande modifiée ✓":"Demande validée ✓"); exportMag(c.a); };
+  const dr=document.getElementById("magDraft"); if(dr) dr.onclick=()=>{ const c=collect(true);
+    magOpen=false; magEdit=null; magLines=[]; saveMag(c.a); toast("Brouillon enregistré 💾 — touche ✏ Continuer pour le reprendre"); };
   document.querySelectorAll("[data-mgpdf]").forEach(b=>b.onclick=()=>{ const a=magasin.find(x=>x.id===b.dataset.mgpdf); if(a) exportMag(a); });
   document.querySelectorAll("[data-mgedit]").forEach(b=>b.onclick=()=>{ const a=magasin.find(x=>x.id===b.dataset.mgedit); if(!a) return; magEdit=a.id; magOpen=true; magLines=(a.lignes||[]).map(l=>({...l})); renderMagasin(); goTop(); });
   document.querySelectorAll("[data-mgdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette demande d'approvisionnement de magasin ?")) return; if(magEdit===b.dataset.mgdel){ magEdit=null; magOpen=false; magLines=[]; } delMag(b.dataset.mgdel); });
