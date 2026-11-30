@@ -426,7 +426,7 @@ let profils={};
 const profilFor = o => (o && o.createdBy && profils[o.createdBy]) || profil || {};
 
 // ================= store =================
-let formations = [], visites = [], missions = [], appros = [], profil = {};
+let formations = [], visites = [], missions = [], appros = [], magasin = [], profil = {};
 let PROFIL_PATH = "config/profil";
 const ME = () => window.ME || null;
 let db = null, dl = null, loaded = false;
@@ -464,6 +464,9 @@ function saveM(m){ if(!m.createdBy && ME()) m={...m,createdBy:ME().uid}; m={...m
 function delM(id){ missions=missions.filter(x=>x.id!==id); renderAll(); delPhotosOf(id); if(db) enqueue(id, ()=>db.collection("missions").doc(id).delete()); }
 function saveA(a){ if(!a.createdBy && ME()) a={...a,createdBy:ME().uid}; const i=appros.findIndex(x=>x.id===a.id); if(i>=0) appros[i]=a; else appros.push(a); renderAll();
   if(db) enqueue(a.id, ()=>db.collection("appros").doc(a.id).set(clean(a))); }
+function saveMag(a){ if(!a.createdBy && ME()) a={...a,createdBy:ME().uid}; const i=magasin.findIndex(x=>x.id===a.id); if(i>=0) magasin[i]=a; else magasin.push(a); renderAll();
+  if(db) enqueue(a.id, ()=>db.collection("magasin").doc(a.id).set(clean(a))); }
+function delMag(id){ magasin=magasin.filter(x=>x.id!==id); renderAll(); if(db) enqueue(id, ()=>db.collection("magasin").doc(id).delete()); }
 function delA(id){ appros=appros.filter(x=>x.id!==id); renderAll(); if(db) enqueue(id, ()=>db.collection("appros").doc(id).delete()); }
 function delV(id){ visites=visites.filter(x=>x.id!==id); renderAll(); delPhotosOf(id); if(db) enqueue(id, ()=>db.collection("visites").doc(id).delete()); }
 // ===== Photos (une photo = un document, rangé sous sa formation ou sa visite : photos/<id>/items/<photo>) =====
@@ -549,6 +552,7 @@ function setBanner(html){ $("#banner").innerHTML = html ? `<div class="banner">$
   db.collection("formations").onSnapshot(s=>{ formations=s.docs.map(d=>nf({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); if(!s.metadata.fromCache && !fOk){ fOk=true; done(); } renderAll(); }, fail);
   db.collection("missions").onSnapshot(s=>{ missions=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
   db.collection("appros").onSnapshot(s=>{ appros=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
+  db.collection("magasin").onSnapshot(s=>{ magasin=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
   db.collection("visites").onSnapshot(s=>{ visites=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); if(!s.metadata.fromCache && !vOk){ vOk=true; done(); } renderAll(); }, fail);
   db.doc(PROFIL_PATH).onSnapshot(s=>{ if(s.exists){ profil=JSON.parse(JSON.stringify(s.data())); refreshSig(); renderAll(); } }, ()=>{});
 })();
@@ -677,12 +681,12 @@ $("#profBtn").onclick=async()=>{
   $("#prX").onclick=()=>root.innerHTML="";
   $("#bkExp").onclick=async()=>{ toast("Préparation de la sauvegarde…");
     const photos=[]; for(const o of [...formations,...visites,...missions]) photos.push(...await getPhotos(o.id));
-    const data={app:"phytotop-activites",version:2,exportedAt:new Date().toISOString(),profil,formations,visites,missions,appros,photos};
+    const data={app:"phytotop-activites",version:2,exportedAt:new Date().toISOString(),profil,formations,visites,missions,appros,magasin,photos};
     saveFile(`Sauvegarde_PhytoTop_${today()}.json`, JSON.stringify(data)); };
   $("#bkImp").onchange=async e=>{ const file=e.target.files[0]; if(!file) return;
     let data; try{ data=JSON.parse(await file.text()); }catch(err){ return toast("Fichier de sauvegarde illisible"); }
     if(!data||data.app!=="phytotop-activites") return toast("Ce n'est pas une sauvegarde PhytoTop");
-    const nf2=(data.formations||[]).length, nv2=(data.visites||[]).length, np2=(data.photos||[]).length, nm2=(data.missions||[]).length, na2=(data.appros||[]).length;
+    const nf2=(data.formations||[]).length, nv2=(data.visites||[]).length, np2=(data.photos||[]).length, nm2=(data.missions||[]).length, na2=(data.appros||[]).length+(data.magasin||[]).length;
     root.innerHTML="";
     if(!await askConfirm(`Importer ${nf2} formation(s), ${nv2} visite(s), ${nm2} mission(s), ${na2} demande(s) d'approvisionnement et ${np2} photo(s) ? Les éléments déjà présents avec le même identifiant seront remplacés.`,"Importer")) return;
     if(data.profil && Object.keys(data.profil).length) saveProfil(data.profil);
@@ -690,6 +694,7 @@ $("#profBtn").onclick=async()=>{
     for(const v of (data.visites||[])) if(v&&v.id) saveV(v);
     for(const m of (data.missions||[])) if(m&&m.id) saveM(m);
     for(const a of (data.appros||[])) if(a&&a.id) saveA(a);
+    for(const a of (data.magasin||[])) if(a&&a.id) saveMag(a);
     for(const ph of (data.photos||[])){ if(!ph||!ph.id||!ph.parent) continue; const {id,...b}=ph; try{ if(db) await phCol(ph.parent).doc(id).set(b); else memPhotos.push(ph); }catch(e){ console.error(e); } }
     toast("Sauvegarde importée ✓"); };
   $("#prOk").onclick=()=>{ saveProfil({nom:val("prNom"),fonction:val("prFonc"),contact:val("prTel"),zone:val("prZone"),dg:val("prDG"),carte:val("prCarte"),footer:document.getElementById("prFoot").value.trim(),signature:exportSig()}); root.innerHTML=""; toast("Profil enregistré"); };
@@ -1036,6 +1041,7 @@ function renderMissions(){
     <div class="actions" style="margin-top:12px"><button class="btn sec" id="mPdfM">⬇ Dossiers du mois (PDF)</button><button class="btn ghost" id="mXlsM">⬇ Excel des dépenses</button></div>
   </div>
   ${approCard()}
+  ${magCard()}
   <div class="card flist">${list.length?list.map(m=>`
     <div class="item" data-id="${esc(m.id)}">
       <div><div class="t">${esc(m.destination||"Mission")} <span class="muted">· ${m.retour&&m.retour!==m.depart?`du ${fr(m.depart)} au ${fr(m.retour)}`:fr(m.depart)}</span></div>
@@ -1048,8 +1054,84 @@ function renderMissions(){
   $("#mPdfM").onclick=()=>{ if(!list.length) return toast("Aucune mission ce mois-ci"); exportMission(sel(),"tout",`Missions_${mMonth||"toutes"}.pdf`); };
   $("#mXlsM").onclick=()=>{ if(!list.length) return toast("Aucune mission ce mois-ci"); exportMissionsXls(sel()); };
   S.querySelectorAll(".item").forEach(it=>it.onclick=()=>{ mOpen=it.dataset.id; renderMissions(); window.scrollTo(0,0); });
-  bindApproCard();
+  bindApproCard(); bindMagCard();
 }
+// ================= DEMANDE D'APPROVISIONNEMENT DE MAGASIN =================
+let magOpen=false, magEdit=null, magLines=[];
+const MAG_COLS=[["article","Désignation / article"],["qte","Qté demandée"],["colis","Nbre de colis"],["stockP","Stock physique"],["stockG","Stock Gescom"],["obs","Observation"]];
+const magTot=d=>(d.lignes||[]).reduce((s,l)=>s+num(l.colis),0);
+function magCard(){
+  const p=profil||{}, E=magEdit?magasin.find(x=>x.id===magEdit)||null:null;
+  const L=[...magasin].filter(a=>!mMonth||(a.dateDemande||"").startsWith(mMonth)).sort((a,b)=>(b.dateDemande||"").localeCompare(a.dateDemande||""));
+  const arts=[...new Set(magasin.flatMap(m=>(m.lignes||[]).map(l=>l.article)).filter(Boolean))].sort();
+  const lineRow=(l,i)=>`<div class="magl" style="border:1px solid #e3e3e3;border-radius:10px;padding:8px;margin-top:8px">
+      <div style="display:flex;gap:6px;align-items:center"><b style="min-width:22px">${i+1}.</b><input id="ml_${i}_article" data-ml="${i}" data-f="article" list="magArts" placeholder="Désignation / article" value="${esc(l.article||"")}" style="flex:1"><button class="x" data-mldel="${i}" title="Retirer">×</button></div>
+      <div class="mt" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${MAG_COLS.slice(1,5).map(([f,t])=>`<div><label style="font-size:11px">${t}</label><input id="ml_${i}_${f}" data-ml="${i}" data-f="${f}" inputmode="${f==="qte"||f==="colis"?"decimal":"text"}" value="${esc(l[f]||"")}"></div>`).join("")}</div>
+      <div class="mt"><input id="ml_${i}_obs" data-ml="${i}" data-f="obs" placeholder="Observation" value="${esc(l.obs||"")}"></div></div>`;
+  return `<div class="card" id="magCard">
+    <div class="head"><h2>🏬 Approvisionnement de magasin</h2><button class="btn ${magOpen?"ghost":""} sm" id="magTog">${magOpen?"Fermer":"+ Nouvelle demande"}</button></div>
+    ${magOpen?`${E?`<div class="muted" style="margin-bottom:8px">✏ Modification de la demande du ${fr(E.dateDemande)}</div>`:""}
+    <div class="row"><div><label>Dépôt de départ</label><input id="mgDep" value="${esc(E?E.depart:(p.depotDepart||"ABOBO"))}"></div><div><label>Dépôt d'arrivée</label><input id="mgArr" value="${esc(E?E.arrivee:(p.zone||""))}"></div></div>
+    <div class="row mt"><div><label>Date de demande</label><input type="date" id="mgDD" value="${esc(E?E.dateDemande:today())}"></div><div><label>Date de réception</label><input type="date" id="mgDR" value="${esc(E&&E.dateReception||"")}"></div></div>
+    <datalist id="magArts">${arts.map(a=>`<option value="${esc(a)}">`).join("")}</datalist>
+    <div id="magLines">${magLines.map(lineRow).join("")}</div>
+    <div class="actions" style="margin-top:8px"><button class="btn ghost sm" id="magAddL">+ Ajouter un article</button><span class="muted" id="magTotL">Total colis : ${magTot({lignes:magLines})}</span></div>
+    <div class="actions" style="margin-top:10px"><button class="btn" id="magSave">${E?"✓ Enregistrer les modifications et voir le PDF":"✓ Créer et voir le PDF"}</button></div>`:""}
+    ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(a=>`<tr><td>${fr(a.dateDemande)}</td><td><b>${esc(a.depart||"")} → ${esc(a.arrivee||"")}</b><div class="muted">${(a.lignes||[]).length} article(s) · ${magTot(a)} colis</div></td>
+      <td style="white-space:nowrap"><button class="btn sm" data-mgpdf="${esc(a.id)}">📤</button> <button class="btn ghost sm" data-mgedit="${esc(a.id)}" title="Modifier">✏</button> <button class="btn ghost sm" data-mgdel="${esc(a.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:(magOpen?"":`<div class="muted">Aucune demande de magasin${mMonth?" ce mois-ci":""}. Touche « + Nouvelle demande » pour commander des produits au dépôt.</div>`)}
+  </div>`;
+}
+function bindMagCard(){
+  const tg=document.getElementById("magTog"); if(!tg) return;
+  const goTop=()=>setTimeout(()=>{ const c=document.getElementById("magCard"); c&&c.scrollIntoView({block:"start"}); },50);
+  tg.onclick=()=>{ magOpen=!magOpen; magEdit=null; magLines=magOpen?[{},{},{}]:[]; renderMissions(); if(magOpen) goTop(); };
+  document.querySelectorAll("[data-ml]").forEach(el=>el.oninput=()=>{ const i=+el.dataset.ml; if(!magLines[i]) magLines[i]={}; magLines[i][el.dataset.f]=el.value; const t=document.getElementById("magTotL"); if(t) t.textContent="Total colis : "+magTot({lignes:magLines}); });
+  document.querySelectorAll("[data-mldel]").forEach(b=>b.onclick=()=>{ magLines.splice(+b.dataset.mldel,1); renderMissions(); });
+  const al=document.getElementById("magAddL"); if(al) al.onclick=()=>{ magLines.push({}); renderMissions(); const el=document.getElementById(`ml_${magLines.length-1}_article`); if(el){ el.scrollIntoView({block:"center"}); el.focus(); } };
+  const sv=document.getElementById("magSave"); if(sv) sv.onclick=()=>{
+    const E=magEdit?magasin.find(x=>x.id===magEdit):null;
+    const lignes=magLines.map(l=>({article:(l.article||"").trim(),qte:(l.qte||"").trim(),colis:(l.colis||"").trim(),stockP:(l.stockP||"").trim(),stockG:(l.stockG||"").trim(),obs:(l.obs||"").trim()})).filter(l=>l.article||l.qte||l.colis);
+    if(!lignes.length) return toast("Ajoute au moins un article");
+    if(lignes.some(l=>!l.article)) return toast("Chaque ligne doit avoir une désignation");
+    const a={...(E||{}),id:E?E.id:uid("mg"),depart:val("mgDep"),arrivee:val("mgArr"),dateDemande:val("mgDD")||today(),dateReception:val("mgDR"),lignes,createdAt:E&&E.createdAt||Date.now()};
+    if(E) a.modifieLe=today();
+    magOpen=false; magEdit=null; magLines=[]; saveMag(a); toast(E?"Demande modifiée ✓":"Demande enregistrée ✓"); exportMag(a); };
+  document.querySelectorAll("[data-mgpdf]").forEach(b=>b.onclick=()=>{ const a=magasin.find(x=>x.id===b.dataset.mgpdf); if(a) exportMag(a); });
+  document.querySelectorAll("[data-mgedit]").forEach(b=>b.onclick=()=>{ const a=magasin.find(x=>x.id===b.dataset.mgedit); if(!a) return; magEdit=a.id; magOpen=true; magLines=(a.lignes||[]).map(l=>({...l})); renderMissions(); goTop(); });
+  document.querySelectorAll("[data-mgdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette demande d'approvisionnement de magasin ?")) return; if(magEdit===b.dataset.mgdel){ magEdit=null; magOpen=false; magLines=[]; } delMag(b.dataset.mgdel); });
+}
+function magPage(k,a){
+  const {doc,W}=k, p=profilFor(a), L=15, R=W-15, tot=magTot(a);
+  doc.setDrawColor(0); doc.setTextColor(0);
+  doc.setLineWidth(.35); doc.rect(L,12,R-L,10); doc.setFont("times","bold"); doc.setFontSize(14); doc.text("DEMANDE D'APPROVISIONNEMENT DE MAGASIN",W/2,19,{align:"center"});
+  const box=(x,y,w,label,value)=>{ doc.setLineWidth(.25); doc.rect(x,y,w,6); doc.setFont("times","normal"); doc.setFontSize(9.5); const lw=doc.getTextWidth(label+" "); doc.setFont("times","bold"); const vw=doc.getTextWidth(value||""); const x0=x+w/2-(lw+vw)/2; doc.setFont("times","normal"); doc.text(label,x0,y+4.3); doc.setFont("times","bold"); doc.text(value||"",x0+lw,y+4.3); };
+  box(L,28,66,"DEMANDEUR :",String(p.nom||"").toUpperCase());
+  doc.setTextColor(220,0,0); doc.setFont("times","normal"); doc.setFontSize(22); doc.text(String(tot),R-25,32,{align:"center"}); doc.setTextColor(0);
+  box(L,36,66,"DEPOT DE DEPART :",String(a.depart||"").toUpperCase()); box(L,42,66,"DEPOT D'ARRIVEE :",String(a.arrivee||"").toUpperCase());
+  box(R-66,36,66,"DATE DE DEMANDE :",fr(a.dateDemande)); box(R-66,42,66,"DATE DE RECEPTION :",a.dateReception?fr(a.dateReception):"");
+  const n=Math.max(15,(a.lignes||[]).length), rows=[...Array(n)].map((_,i)=>{ const l=(a.lignes||[])[i]||{}; return [l.article||"",l.qte||"",l.colis||"",l.stockP||"",l.stockG||"",l.obs||""]; });
+  doc.autoTable({startY:53,margin:{left:L,right:15},theme:"grid",
+    head:[["DESIGNATION / ARTICLE","QTE\nDEMANDEE","NBRE DE\nCOLIS","STOCK\nPHYSIQUE","STOCK\nGESCOM","OBSERVATION"]],
+    body:rows,
+    foot:[[{content:"NOMBRE TOTAL DE COLIS DEMANDE",colSpan:2,styles:{halign:"center"}},{content:String(tot),styles:{halign:"center",textColor:[220,0,0],fontSize:12}},{content:"",colSpan:3,styles:{lineWidth:0,fillColor:false}}]],
+    showFoot:"lastPage",
+    styles:{font:"times",fontSize:9,textColor:0,lineColor:0,lineWidth:.25,minCellHeight:7,overflow:"linebreak",valign:"middle",cellPadding:1.2},
+    headStyles:{fillColor:false,textColor:0,fontStyle:"bold",halign:"center",minCellHeight:13,fontSize:8.5},
+    footStyles:{fillColor:false,textColor:0,fontStyle:"bold",minCellHeight:7},
+    columnStyles:{0:{cellWidth:70},1:{cellWidth:20,halign:"center"},2:{cellWidth:20,halign:"center"},3:{cellWidth:19,halign:"center"},4:{cellWidth:18,halign:"center"},5:{cellWidth:33}}});
+  let y=doc.lastAutoTable.finalY+10;
+  const lim=k.H-38; if(y+32>lim){ doc.addPage(); y=20; }
+  const cw=[59,40,40,41], heads=["DEMANDEUR","LOGISTIQUE","FACTURATION","DG"]; let x=L;
+  doc.setLineWidth(.25); doc.setFont("times","bold"); doc.setFontSize(9.5);
+  heads.forEach((h,i)=>{ doc.rect(x,y,cw[i],5.5); doc.rect(x,y+5.5,cw[i],25); doc.text(h,x+cw[i]/2,y+4,{align:"center"}); x+=cw[i]; });
+  drawSig(k,L+6,y+8,46,18,p);
+  piedDePage(k,p);
+}
+function exportMag(a){
+  if(!window.jspdf){ toast("Module PDF non chargé, vérifie ta connexion"); return; }
+  const k=pdfKit(); magPage(k,a); saveFile(`Demande_approvisionnement_magasin_${(a.dateDemande||today()).split("-").reverse().join(".")}.pdf`,k.doc.output("blob"));
+}
+
 let apOpen=false, apEdit=null, aEditId=null;
 function approCard(){
   const p=profil||{}, E=apEdit?appros.find(x=>x.id===apEdit)||null:null, L=[...appros].filter(a=>!mMonth||(a.date||"").startsWith(mMonth)).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
