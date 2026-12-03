@@ -560,7 +560,7 @@ function setBanner(html){ $("#banner").innerHTML = html ? `<div class="banner">$
 })();
 
 // ================= tabs / render =================
-let tab="form";
+var tab="form";
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   tab=b.dataset.tab;
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
@@ -611,7 +611,7 @@ function notifRappels(force){
     else new Notification(`RAPHYTYA : ${L.length} document(s) à envoyer`,opt);
   }catch(e){}
 }
-let _notifDone=false;
+var _notifDone=false;
 function renderAll(){
   renderRappels(); if(loaded && !_notifDone){ _notifDone=true; setTimeout(()=>notifRappels(false),1500); }
   if(tab==="form") preserve("#tab-form", renderForm);
@@ -791,7 +791,7 @@ function renderDetail(){
   const f=formations.find(x=>x.id===openId), D=$("#fDetail");
   if(editing===f.id){ D.innerHTML=`<button class="back" id="dBack">‹ Retour</button>`+formEditor(f); $("#dBack").onclick=()=>{editing=null;renderAll();}; bindEditor(f); return; }
   const ps=[...f.participants].sort((a,b)=>(a.date||"").localeCompare(b.date||""));
-  const r=f.rapport||{}; const open=statut(f)==="En cours";
+  const r=f.rapport||{}; const enCours=statut(f)==="En cours", open=enCours||fUnlock.has(f.id); if(pEditId && !(f.participants||[]).some(x=>x.id===pEditId)) pEditId=null;
   const fd={...f,participants:ps};
   D.innerHTML=`<button class="back" id="dBack">‹ Toutes les activités</button>
   <div class="card">
@@ -802,9 +802,10 @@ function renderDetail(){
     </div>
     <div class="actions"><button class="btn" id="dPdf">📤 Rapport + liste (PDF)</button><button class="btn sec" id="dXls">⬇ Excel</button></div>
   </div>
-  ${!open?`<div class="banner">${statut(f)==="Clôturée"?`Période terminée le ${fr(f.fin)} : plus d'inscription possible. Crée une nouvelle activité pour le mois suivant.`:`Les inscriptions ouvriront le ${fr(f.date)}.`}</div>`:""}
-  <div class="card ${open?"":"hidden"}">
-    <div class="head"><h2>Ajouter une personne touchée</h2></div>
+  ${!enCours?`<div class="banner">${statut(f)==="Clôturée"?`Période terminée le ${fr(f.fin)}. ${open?"Modification de la liste activée : tu peux ajouter, corriger ou retirer des personnes (dates entre le "+fr(f.date)+" et le "+fr(f.fin)+").":"Pour un oubli ou une correction, tu peux quand même modifier la liste."}`:`Les inscriptions ouvriront le ${fr(f.date)}.`}
+    ${statut(f)==="Clôturée"?`<div style="margin-top:8px"><button class="btn sm ${open?"ghost":""}" id="fUnlock">${open?"✓ Terminer la modification":"✏ Modifier la liste"}</button></div>`:""}</div>`:""}
+  <div class="card ${open||pEditId?"":"hidden"}">
+    <div class="head"><h2>${pEditId?"✏ Corriger une personne":"Ajouter une personne touchée"}</h2></div>
     <div class="row">
       <div style="position:relative"><label>Nom et prénoms *</label><input id="pNom" autocomplete="off" placeholder="ex. KOUASSI Yao Jean"><div id="pSug"></div></div>
       <div><label>Contact (cel ou WhatsApp)</label><input id="pTel" inputmode="tel" autocomplete="off" placeholder="07 00 00 00 00"></div>
@@ -818,12 +819,12 @@ function renderDetail(){
       <div><label>Sexe</label><select id="pSexe"><option value=""></option><option>H</option><option>F</option></select></div>
       <div><label>Date de présence</label><input type="date" id="pDate" min="${esc(f.date)}" max="${esc(f.fin)}" value="${esc(today()<f.date?f.date:today()>f.fin?f.fin:today())}"></div>
     </div>
-    <div class="actions" style="margin-top:12px"><button class="btn" id="pAdd">+ Ajouter</button></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="pAdd">${pEditId?"✓ Enregistrer la correction":"+ Ajouter"}</button>${pEditId?`<button class="btn ghost" id="pCancel">Annuler</button>`:""}</div>
   </div>
   <div class="card">
     <div class="head"><h2>Personnes touchées (${ps.length})</h2></div>
     ${ps.length?`<div class="scroll"><table><thead><tr><th>N°</th><th>Date</th><th>Nom et prénoms</th><th>Localité</th><th>Fonction</th><th>Contact</th><th></th></tr></thead><tbody>
-      ${ps.map((p,i)=>`<tr><td class="n">${i+1}</td><td>${fr(p.date).slice(0,5)}</td><td>${esc(p.nom)}${p.sexe?` <span class="muted">(${esc(p.sexe)})</span>`:""}</td><td>${esc(p.structure)}</td><td>${esc(p.fonction)}</td><td>${esc(p.tel)}</td><td><button class="x" data-pid="${esc(p.id)}" title="Retirer">×</button></td></tr>`).join("")}
+      ${ps.map((p,i)=>`<tr><td class="n">${i+1}</td><td>${fr(p.date).slice(0,5)}</td><td>${esc(p.nom)}${p.sexe?` <span class="muted">(${esc(p.sexe)})</span>`:""}</td><td>${esc(p.structure)}</td><td>${esc(p.fonction)}</td><td>${esc(p.tel)}</td><td style="white-space:nowrap">${open?`<button class="x" data-pedit="${esc(p.id)}" title="Corriger" style="font-size:14px">✏</button>`:""}<button class="x" data-pid="${esc(p.id)}" title="Retirer">×</button></td></tr>`).join("")}
     </tbody></table></div>`:`<div class="empty">Personne pour l'instant.</div>`}
   </div>
   ${photosCard(f.id)}
@@ -852,6 +853,10 @@ function renderDetail(){
     if(await askConfirm(`Retirer ${p.nom} de la liste ?`,"Retirer")) saveF({...f,participants:f.participants.filter(x=>x.id!==p.id)});
   });
 
+  const ul=$("#fUnlock"); if(ul) ul.onclick=()=>{ if(fUnlock.has(f.id)){ fUnlock.delete(f.id); pEditId=null; } else fUnlock.add(f.id); renderForm(); };
+  D.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=()=>{ const p=ps.find(x=>x.id===b.dataset.pedit); if(!p) return; pEditId=p.id; renderForm();
+    $("#pNom").value=p.nom||""; $("#pTel").value=p.tel||""; $("#pStr").value=p.structure||""; $("#pFonc").value=p.fonction||""; $("#pSexe").value=p.sexe||""; $("#pDate").value=p.date||f.date; $("#pNom").scrollIntoView({block:"center"}); });
+  const pc=$("#pCancel"); if(pc) pc.onclick=()=>{ pEditId=null; renderForm(); };
   const dir=[...directory().values()];
   const nom=$("#pNom"), tel=$("#pTel"), sug=$("#pSug");
   const fill=e=>{ nom.value=e.nom||""; tel.value=e.tel||""; $("#pStr").value=e.structure||""; $("#pFonc").value=e.fonction||""; $("#pSexe").value=e.sexe||""; sug.innerHTML=""; };
@@ -865,12 +870,13 @@ function renderDetail(){
     nom.oninput=()=>suggest(norm(nom.value),false);
     tel.oninput=()=>{ const q=digits(tel.value); const ex=dir.find(e=>digits(e.tel).length>=8&&digits(e.tel)===q); if(ex&&!nom.value.trim()) fill(ex); else suggest(q,true); };
     const add=()=>{
-      const p={id:uid("p"),nom:nom.value.trim().replace(/\s+/g," "),tel:tel.value.trim(),structure:val("pStr")||f.lieu||f.localite,fonction:val("pFonc"),sexe:val("pSexe"),date:val("pDate")};
+      const p={id:pEditId||uid("p"),nom:nom.value.trim().replace(/\s+/g," "),tel:tel.value.trim(),structure:val("pStr")||f.lieu||f.localite,fonction:val("pFonc"),sexe:val("pSexe"),date:val("pDate")};
       if(!p.nom){ toast("Le nom est obligatoire"); nom.focus(); return; }
       if(f.public===MIX && !p.fonction) return toast("Session mixte : précise la fonction (Producteur ou Revendeur)");
       if(!p.date||p.date<f.date||p.date>f.fin) return toast(`La date doit être dans la période ${periode(f)}`);
-      if(f.participants.some(x=>personKey(x)===personKey(p)&&x.date===p.date)) return toast(p.nom+" est déjà inscrit à cette date");
+      if(f.participants.some(x=>x.id!==p.id&&personKey(x)===personKey(p)&&x.date===p.date)) return toast(p.nom+" est déjà inscrit à cette date");
       ["pNom","pTel","pStr","pFonc","pSexe"].forEach(id=>document.getElementById(id).value="");
+      if(pEditId){ const old=f.participants.find(x=>x.id===pEditId); pEditId=null; saveF({...f,participants:f.participants.map(x=>x.id===p.id?{...old,...p}:x)}); toast("✓ "+p.nom+" corrigé"); return; }
       saveF({...f,participants:[...f.participants,p]});
       toast("✓ "+p.nom+" ajouté");
       setTimeout(()=>{ const n=$("#pNom"); if(n) n.focus(); },50);
@@ -880,6 +886,7 @@ function renderDetail(){
   }
 }
 
+var fUnlock=new Set(), pEditId=null;
 // ================= VISITES =================
 let vMonth=today().slice(0,7), vOpen=null, vEdit=null, vDraftReco=null;
 
