@@ -441,11 +441,11 @@ function saveF(f){ f=nf(f); const i=formations.findIndex(x=>x.id===f.id); const 
   if(i>=0) formations[i]=f; else formations.push(f); renderAll();
   if(!db) return;
   if(db.arrayOps && old){ // plusieurs personnes sur la même formation : on n'écrase pas les ajouts des autres
-    const path="formations/"+f.id, oldIds=new Set(old.participants.map(p=>p.id)), newIds=new Set(f.participants.map(p=>p.id));
+    const path="formations/"+f.id, J=p=>JSON.stringify(p), oldIds=new Set(old.participants.map(J)), newIds=new Set(f.participants.map(J));
     const {participants:_a,...rest}=clean(f), {participants:_b,...restOld}=clean(old);
     if(JSON.stringify(rest)!==JSON.stringify(restOld)) db.arrayOps.merge(path,rest);
-    for(const p of f.participants) if(!oldIds.has(p.id)) db.arrayOps.add(path,"participants",JSON.parse(JSON.stringify(p)));
-    for(const p of old.participants) if(!newIds.has(p.id)) db.arrayOps.remove(path,"participants",JSON.parse(JSON.stringify(p)));
+    for(const p of old.participants) if(!newIds.has(J(p))) db.arrayOps.remove(path,"participants",JSON.parse(J(p)));
+    for(const p of f.participants) if(!oldIds.has(J(p))) db.arrayOps.add(path,"participants",JSON.parse(J(p)));
     return;
   }
   enqueue(f.id, ()=>db.collection("formations").doc(f.id).set(clean(f))); }
