@@ -1795,7 +1795,7 @@ const fmtN = n => { n=Math.round(Number(n)||0); const s=String(Math.abs(n)).repl
 async function exportFinMoisPdf(m){
   await refreshSig();
   const k=pdfKit(), {doc,W,H}=k, L=14, R=W-14, p=profil||{}, d=fdmDoc(m), T=fdmTot(d), so=fdmSolde(m), mois=moisLabel(m), nom=(p.nom||"").toUpperCase();
-  const st={font:"times",fontSize:10.5,textColor:0,lineColor:[0,0,0],lineWidth:.35,cellPadding:1.8,valign:"middle"};
+  const st={font:"times",fontSize:10,textColor:0,lineColor:[0,0,0],lineWidth:.35,cellPadding:1.5,valign:"middle"};
   const hd={fillColor:[225,225,225],textColor:0,fontStyle:"bold",lineColor:[0,0,0],lineWidth:.35,halign:"center"};
   const tbl=o=>doc.autoTable({theme:"grid",margin:{left:L,right:L,bottom:14},styles:st,headStyles:hd,footStyles:{...hd,fillColor:[245,245,245]},...o});
   doc.setTextColor(0); doc.setDrawColor(0);
@@ -1817,7 +1817,7 @@ async function exportFinMoisPdf(m){
     body:[["Carburants",fmtN(T.carb+T.shell),fmtN(T.carb),fmtN(T.shell)],["Véhicule","",fmtN(T.veh),""],["Diverses dépenses","",fmtN(T.div),""],
       [{content:"TOTAL DÉPENSES SUR LA CAISSE DU MOIS (D)",styles:B},"",{content:fmtN(T.D),styles:B},""],
       [{content:"TOTAL DÉPENSES GÉNÉRALES DU MOIS DE LA ZONE (G)",styles:B},{content:fmtN(T.G),styles:B},"",""]],
-    columnStyles:{0:{cellWidth:82},1:R2,2:R2,3:R2}});
+    columnStyles:{0:{cellWidth:92},1:R2,2:R2,3:R2}});
   y=doc.lastAutoTable.finalY+4;
   tbl({startY:y,head:[["RECOUVREMENT ESPÈCES / VERSEMENT","MONTANT"]],body:[["Total recouvré en espèces (A)",fmtN(T.rec)],["Total versé en espèces",fmtN(T.verse)],[{content:"Solde après versement (V)",styles:B},{content:fmtN(T.V),styles:B}]],columnStyles:{0:{cellWidth:120},1:R2}});
   y=doc.lastAutoTable.finalY+4;
@@ -1830,7 +1830,7 @@ async function exportFinMoisPdf(m){
   tbl({startY:y,head:[["RECOUVREMENT SUR BANQUE","MONTANT"]],body:[["Total versements espèces sur banque par les clients",fmtN(T.banq)],["Total chèques effectivement encaissés par PhytoTop",fmtN(T.chq)],[{content:"TOTAL RECOUVREMENT BANQUE DU MOIS (B)",styles:B},{content:fmtN(T.B),styles:B}],
       [{content:"TOTAL RECOUVREMENT ESPÈCES (A) + BANQUE (B) = (TR)",styles:B},{content:fmtN(T.TR),styles:B}],
       [{content:"RATIO DE GESTION (R) = G x 100 / TR",styles:B},{content:rt+(T.ratio==null?"":"  —  "+ratioTxt(T.ratio).toUpperCase()),styles:{...B,textColor:T.ratio==null?0:T.ratio<1?[0,110,0]:T.ratio<=2?[150,90,0]:[190,0,0]}}]],
-    columnStyles:{0:{cellWidth:110},1:R2}});
+    columnStyles:{0:{cellWidth:125},1:R2}});
   y=doc.lastAutoTable.finalY+4; doc.setFont("times","bold"); doc.setFontSize(10);
   ["R < 1 %  =  TRÈS BONNE GESTION","1 % < R < 2 %  =  GESTION BONNE","R > 2 %  =  GESTION FAIBLE"].forEach((t,i)=>doc.text("•  "+t,L+2,y+3+i*5)); y+=19;
   sigs(y,true);
@@ -2330,8 +2330,12 @@ function pdfKit(orientation="portrait"){
   const doc=new jsPDF({unit:"mm",format:"a4",orientation});
   // caractères que la police du PDF ne sait pas dessiner
   const san=s=>typeof s==="string"?s.replace(/[→⇒➜➔]/g,"->").replace(/[←]/g,"<-").replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/…/g,"...").replace(/[\u2009\u202F\u00A0]/g," "):Array.isArray(s)?s.map(san):s;
-  const _t=doc.text.bind(doc); doc.text=(t,...r)=>_t(san(t),...r);
-  const _s=doc.splitTextToSize.bind(doc); doc.splitTextToSize=(t,...r)=>_s(san(t),...r);
+  // toutes les écritures des rapports en MAJUSCULES
+  const up=t=>typeof t==="string"?t.toLocaleUpperCase("fr-FR"):Array.isArray(t)?t.map(up):t;
+  const _t=doc.text.bind(doc); doc.text=(t,...r)=>_t(up(san(t)),...r);
+  const _s=doc.splitTextToSize.bind(doc); doc.splitTextToSize=(t,...r)=>_s(up(san(t)),...r);
+  const _gw=doc.getTextWidth.bind(doc); doc.getTextWidth=t=>_gw(up(san(t)));
+  const _at=doc.autoTable.bind(doc); doc.autoTable=o=>{ const user=o&&o.didParseCell; return _at({...o,didParseCell:h=>{ h.cell.text=(h.cell.text||[]).map(x=>up(san(String(x)))); if(user) user(h); }}); };
   const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), L=16, R=W-16;
   const k={doc,W,H,L,R};
   k.brand=()=>{ try{ doc.addImage(LOGO,"JPEG",L-2,5,14*LOGO_R,14); }catch(e){ console.error(e); } };
