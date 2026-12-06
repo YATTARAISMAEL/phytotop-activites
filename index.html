@@ -1630,6 +1630,7 @@ function renderFinMois(){
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn" id="fdmPdf">📤 Fin de mois (PDF)</button><button class="btn sec" id="fdmXls">⬇ Excel</button></div>
   </div>
+  ${canevasCard(fdmMonth)}
   <div class="card">
     <div class="head" style="margin-bottom:6px"><h2>💰 État de caisse</h2></div>
     <div class="row">
@@ -1641,6 +1642,7 @@ function renderFinMois(){
   </div>
   ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
   $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
+  bindCanevas(fdmMonth);
   const setField=(f,v)=>{ const d=fdmDoc(fdmMonth); saveFdm({...d,[f]:v.trim()}); };
   $("#fdmDeb").onchange=e=>setField("soldeDebut",e.target.value);
   const man=document.getElementById("fdmMan"); if(man) man.onchange=e=>setField("soldeManuel",e.target.value);
@@ -1978,6 +1980,138 @@ function renderSendCard(){
   $("#sdVcf").onclick=()=>{ if(!pick.length) return toast("Coche au moins une personne");
     const vc=pick.map(c=>["BEGIN:VCARD","VERSION:3.0",`FN:${c.nom} (${c.loc})`,`N:${c.nom};;;;`,`TEL;TYPE=CELL:+${waNum(c.tel)}`,"ORG:Contacts PhytoTop","END:VCARD"].join("\r\n")).join("\r\n");
     saveFile(`Contacts_PhytoTop_${today()}.vcf`,new Blob([vc],{type:"text/vcard"})); };
+}
+
+// ================= CANEVA D'ACTIVITÉ (activités mensuelles du commercial) =================
+const CV_LINES=[
+  {k:"plant",row:8,grp:"dev",t:"Former les planteurs, les encadreurs agricoles et autres utilisateurs (nombre minimum à former)",obj:20,auto:true},
+  {k:"essai",row:10,grp:"dev",t:"Mettre en place des essais de démonstration",obj:1},
+  {k:"atr",row:11,grp:"dev",t:"Visiter l'ATR (préparation et évaluation de son activité)",obj:1},
+  {k:"promo",row:12,grp:"dist",t:"Faire une vente promotionnelle dans les magasins phytosanitaires de la zone",obj:1},
+  {k:"vend",row:13,grp:"dist",t:"Former les vendeurs des revendeurs (nombre à former)",obj:10,auto:true},
+  {k:"recouv",row:15,grp:"dist",t:"Taux de recouvrement CA",obj:"",single:true,auto:true},
+  {k:"kara",row:17,grp:"dist",t:"Quantité de KARA vendue",obj:20,single:true}
+];
+const cvWeek = d => { const j=+String(d).slice(8,10); return j<=7?0:j<=14?1:j<=21?2:3; };
+function cvAuto(m){ // valeurs calculées à partir des formations et de la fin de mois
+  const plant=[0,0,0,0], vend=[0,0,0,0];
+  for(const f of formations) for(const p of (f.participants||[])){ if(!(p.date||"").startsWith(m)) continue;
+    const rev = f.public==="Revendeurs" || (f.public===MIX && /revend/i.test(p.fonction||""));
+    (rev?vend:plant)[cvWeek(p.date)]++; }
+  return {plant,vend,recouv:fdmTot(finmois.find(x=>x.id===m)||{}).TR};
+}
+function cvPrevObj(m){ const p=finmois.filter(x=>x.id<m && x.canevas && x.canevas.obj).sort((a,b)=>b.id.localeCompare(a.id))[0]; return p?p.canevas.obj:{}; }
+function cvData(m){
+  const d=fdmDoc(m), cv=d.canevas||{}, A=cvAuto(m), prev=cvPrevObj(m), out={lines:{}};
+  for(const L of CV_LINES){
+    const objRaw=cv.obj&&hasVal(cv.obj[L.k])?cv.obj[L.k]:(hasVal(prev[L.k])?prev[L.k]:L.obj), obj=num(objRaw);
+    let s=[0,0,0,0], real;
+    if(L.single){ const ov=cv.s&&cv.s[L.k]; real=hasVal(ov)?num(ov):(L.k==="recouv"?A.recouv:0); }
+    else { const ov=(cv.s&&cv.s[L.k])||[]; s=[0,1,2,3].map(i=>hasVal(ov[i])?num(ov[i]):(L.auto?A[L.k][i]:0)); real=s.reduce((a,b)=>a+b,0); }
+    out.lines[L.k]={obj,objRaw,s,real,pct:obj?real/obj:0};
+  }
+  const lim=(()=>{ const [y,mm]=m.split("-").map(Number); return iso(new Date(y,mm,5)); })(); // le 5 du mois suivant
+  out.docs=cv.dateDocs?(cv.dateDocs<=lim?1:0):1; out.dateDocs=cv.dateDocs||""; out.lim=lim;
+  out.a=(CV_LINES.reduce((s,L)=>s+out.lines[L.k].pct,0)+out.docs)/8;
+  out.b=cv.inv?-0.05:0; out.c=cv.rap?-0.05:0; out.total=out.a+out.b+out.c;
+  out.comm=out.total>=0.95?0.012:out.total>=0.8?0.007:0.005;
+  out.redac=cv.redac||today(); out.inv=!!cv.inv; out.rap=!!cv.rap;
+  return out;
+}
+const pc = x => (Math.round(x*1000)/10).toString().replace(".",",")+" %";
+let cvOpen=false;
+function canevasCard(m){
+  const D=cvData(m), cv=fdmDoc(m).canevas||{};
+  const inp=(id,v,w,extra="")=>`<input id="${id}" inputmode="decimal" value="${esc(v)}" style="padding:7px 6px;width:${w}px" ${extra}>`;
+  return `<div class="card" id="cvCard">
+    <div class="head" style="margin-bottom:${cvOpen?10:0}px;cursor:pointer" id="cvTog"><h2>📋 Caneva d'activité du mois</h2><span class="muted"><b style="color:${D.total>=0.95?"#2e7d32":D.total>=0.8?"#9a6700":"#c62828"}">${pc(D.total)}</b> ${cvOpen?"▲":"▼"}</span></div>
+    ${cvOpen?`<p class="muted" style="margin:0 0 8px">Les formations de planteurs et de vendeurs et le recouvrement se remplissent tout seuls (S1 = du 1 au 7, S2 = 8 au 14, S3 = 15 au 21, S4 = 22 à la fin). Tu peux tout corriger.</p>
+    <div class="scroll"><table style="font-size:13px"><thead><tr><th>Action</th><th>Objectif</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>Réalisé</th><th>%</th></tr></thead><tbody>
+    ${CV_LINES.map(L=>{ const x=D.lines[L.k];
+      return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill">auto</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
+        ${L.single?`<td colspan="4">${inp("cvS_"+L.k,cv.s&&hasVal(cv.s[L.k])?cv.s[L.k]:(L.k==="recouv"?x.real:""),110)}</td>`:[0,1,2,3].map(i=>`<td>${inp(`cvS_${L.k}_${i}`,(cv.s&&cv.s[L.k]&&hasVal(cv.s[L.k][i]))?cv.s[L.k][i]:(L.auto?x.s[i]:""),40)}</td>`).join("")}
+        <td style="text-align:right">${L.k==="recouv"?fmtN(x.real):x.real}</td><td style="text-align:right;font-weight:700">${pc(x.pct)}</td></tr>`; }).join("")}
+    <tr><td>Date d'arrivée des documents administratifs au siège</td><td colspan="5"><input type="date" id="cvDocs" value="${esc(D.dateDocs)}" style="padding:7px 6px"> <span class="muted">avant le ${fr(D.lim)} = 100 %</span></td><td></td><td style="text-align:right;font-weight:700">${pc(D.docs)}</td></tr>
+    </tbody></table></div>
+    <div class="row mt"><label class="chk"><input type="checkbox" id="cvInv" ${D.inv?"checked":""}> Écarts d'inventaire (−5 %)</label><label class="chk"><input type="checkbox" id="cvRap" ${D.rap?"checked":""}> Rapports de synthèse incomplets (−5 %)</label></div>
+    <div class="row mt"><div><label>Date de rédaction</label><input type="date" id="cvRed" value="${esc(D.redac)}"></div></div>
+    <div class="stats" style="margin-top:10px"><div class="stat"><b>${pc(D.a)}</b><span>taux moyen terrain (a)</span></div><div class="stat"><b>${pc(D.total)}</b><span>taux général (a + b + c)</span></div><div class="stat"><b>${pc(D.comm).replace(",0 %"," %")}</b><span>taux de commission</span></div></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="cvPdf">📤 Caneva d'activité (PDF)</button><button class="btn sec" id="cvXls">⬇ Excel</button></div>`:""}
+  </div>`;
+}
+function bindCanevas(m){
+  const tg=document.getElementById("cvTog"); if(!tg) return;
+  tg.onclick=()=>{ cvOpen=!cvOpen; renderFinMois(); if(cvOpen) setTimeout(()=>{ const c=document.getElementById("cvCard"); c&&c.scrollIntoView({block:"start"}); },50); };
+  if(!cvOpen) return;
+  const upd=fn=>{ const d=fdmDoc(m), cv=JSON.parse(JSON.stringify(d.canevas||{})); cv.obj=cv.obj||{}; cv.s=cv.s||{}; fn(cv); saveFdm({...d,canevas:cv}); };
+  for(const L of CV_LINES){
+    const o=document.getElementById("cvO_"+L.k); if(o) o.onchange=()=>upd(cv=>{ cv.obj[L.k]=o.value.trim(); });
+    if(L.single){ const e=document.getElementById("cvS_"+L.k); if(e) e.onchange=()=>upd(cv=>{ cv.s[L.k]=e.value.trim(); }); }
+    else [0,1,2,3].forEach(i=>{ const e=document.getElementById(`cvS_${L.k}_${i}`); if(e) e.onchange=()=>upd(cv=>{ const a=Array.isArray(cv.s[L.k])?cv.s[L.k]:["","","",""]; a[i]=e.value.trim(); cv.s[L.k]=a; }); });
+  }
+  $("#cvDocs").onchange=e=>upd(cv=>{ cv.dateDocs=e.target.value; });
+  $("#cvInv").onchange=e=>upd(cv=>{ cv.inv=e.target.checked; });
+  $("#cvRap").onchange=e=>upd(cv=>{ cv.rap=e.target.checked; });
+  $("#cvRed").onchange=e=>upd(cv=>{ cv.redac=e.target.value; });
+  $("#cvPdf").onclick=()=>exportCanevasPdf(m).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); });
+  $("#cvXls").onclick=()=>exportCanevasXls(m);
+}
+const cvName = (m,ext) => { const [y,mm]=m.split("-"); return `CANEVA d'ACTIVITE ${MOIS_FR[+mm-1]} ${y}.${ext}`; };
+async function exportCanevasXls(m){
+  toast("Préparation du fichier…");
+  try{
+    if(!window.ExcelJS) await loadScript("vendor/exceljs.min.js");
+    const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await (await fetch("vendor/modele_canevas_activite.xlsx")).arrayBuffer());
+    const ws=wb.worksheets[0], D=cvData(m), p=profil||{}, F=(c,f,r)=>{ ws.getCell(c).value={formula:f,result:r}; };
+    try{ const im=wb.addImage({base64:LOGO.split(",")[1],extension:"jpeg"}); ws.addImage(im,{tl:{col:0.05,row:0.1},ext:{width:Math.round(36*LOGO_R),height:36}}); }catch(e){ console.error(e); }
+    ws.getCell("C3").value="MOIS D'ACTIVITE : "+moisLabel(m);
+    ws.getCell("A4").value="NOM ET PRENOMS : "+(p.nom||"").toUpperCase(); ws.getCell("A4").alignment={horizontal:"left",vertical:"middle"}; ws.getCell("D4").value="ZONE : "+(p.zone||""); ws.getCell("G4").value="DATE DE REDACTION : "+fr(D.redac);
+    for(const L of CV_LINES){ const x=D.lines[L.k], r=L.row;
+      ws.getCell("D"+r).value=x.obj||null; if(L.k==="recouv") ws.getCell("D"+r).numFmt="#,##0";
+      if(L.single){ ws.getCell("E"+r).value=x.real; if(L.k==="recouv") ws.getCell("E"+r).numFmt="#,##0"; F("I"+r,"E"+r,x.real); if(L.k==="recouv") ws.getCell("I"+r).numFmt="#,##0"; }
+      else { ["E","F","G","H"].forEach((c,i)=>ws.getCell(c+r).value=x.s[i]); F("I"+r,`E${r}+F${r}+G${r}+H${r}`,x.real); }
+      F("J"+r,`IF(D${r}=0,0,I${r}/D${r})`,x.pct); }
+    ws.getCell("J18").value=D.docs;
+    F("J19","SUM(J8:J18)/8",D.a); ws.getCell("J22").value=D.b; ws.getCell("J23").value=D.c; F("J24","J19+J22+J23",D.total);
+    wb.calcProperties={...(wb.calcProperties||{}),fullCalcOnLoad:true};
+    await saveFile(cvName(m,"xlsx"),new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  }catch(e){ console.error(e); toast("Impossible de créer le fichier Excel"); }
+}
+async function exportCanevasPdf(m){
+  await refreshSig();
+  const k=pdfKit("landscape"), {doc,W,H}=k, L=10, R=W-10, D=cvData(m), p=profil||{};
+  k.brand(); doc.setTextColor(0); doc.setFont("times","bold"); doc.setFontSize(14); doc.text("CANEVAS DES ACTIVITÉS MENSUELLES DU COMMERCIAL PHYTOTOP",W/2,13,{align:"center"});
+  doc.setFontSize(11); doc.text("MOIS D'ACTIVITÉ : "+moisLabel(m),W/2,20,{align:"center"});
+  doc.setFontSize(10); doc.text("NOM ET PRÉNOMS : "+(p.nom||"").toUpperCase(),L,27); doc.text("ZONE : "+(p.zone||""),W/2,27,{align:"center"}); doc.text("DATE DE RÉDACTION : "+fr(D.redac),R,27,{align:"right"});
+  const st={font:"times",fontSize:9,textColor:0,lineColor:[0,0,0],lineWidth:.35,cellPadding:1.3,valign:"middle",halign:"center"}, B={fontStyle:"bold"};
+  const n=v=>v?String(v):"", row=Lk=>{ const L2=CV_LINES.find(x=>x.k===Lk), x=D.lines[Lk];
+    const money=Lk==="recouv"; const o=money?fmtN(x.obj):n(x.obj);
+    return L2.single?[{content:L2.t,styles:{halign:"left"}},"",o,{content:money?fmtN(x.real):n(x.real),colSpan:4},money?fmtN(x.real):String(x.real),{content:pc(x.pct),styles:B}]
+      :[{content:L2.t,styles:{halign:"left"}},"",o,...x.s.map(n),String(x.real),{content:pc(x.pct),styles:B}]; };
+  const grp=(t,rs)=>rs.map((r,i)=>i?r:[{content:t,rowSpan:rs.length,styles:{...B,halign:"center"}},...r]);
+  const body=[...grp("ACTIVITÉS DE DÉVELOPPEMENT DES PRODUITS",[row("plant"),row("essai"),row("atr")]),...grp("ACTIVITÉS DE DISTRIBUTION",[row("promo"),row("vend"),row("recouv"),row("kara")]),
+    [{content:"ACTIVITÉS ADMINISTRATIVES",styles:B},{content:"Date d'arrivée des documents administratifs au siège"+(D.dateDocs?" : "+fr(D.dateDocs):""),styles:{halign:"left"}},{content:"avant le 5 du mois = 100 %, après = 0 %",colSpan:6},"",{content:pc(D.docs),styles:B}],
+    [{content:"TAUX MOYEN D'ACTIVITÉS TERRAIN RÉALISÉES DANS LE MOIS (a)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.a),styles:{...B,fillColor:[230,230,230]}}],
+    [{content:"ACTIVITÉS ADMINISTRATIVES",rowSpan:2,styles:B},{content:"Inventaire stock physique / écarts",styles:{halign:"left"}},{content:"déduction = -5 %",colSpan:6},"(b)",{content:pc(D.b),styles:B}],
+    [{content:"Rapports de synthèse incomplets",styles:{halign:"left"}},{content:"déduction = -5 %",colSpan:6},"(c)",{content:pc(D.c),styles:B}],
+    [{content:"TAUX GÉNÉRAL D'ACTIVITÉS RÉALISÉES DANS LE MOIS (a + b + c)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.total),styles:{...B,fillColor:[230,230,230],textColor:D.total>=0.95?[0,110,0]:D.total>=0.8?[150,90,0]:[190,0,0]}}]];
+  doc.autoTable({startY:31,theme:"grid",margin:{left:L,right:L},styles:st,headStyles:{...st,fillColor:[225,225,225],fontStyle:"bold"},
+    head:[[{content:"ACTIVITÉS",rowSpan:2},{content:"ACTION À MENER",rowSpan:2},{content:"PRODUITS",rowSpan:2},{content:"PÉRIODE D'ACTIVITÉ",colSpan:7}],["OBJECTIF DU MOIS","RÉALISÉ Sem. 1","RÉALISÉ Sem. 2","RÉALISÉ Sem. 3","RÉALISÉ Sem. 4","RÉALISÉ MOIS","% RÉAL. MOIS"]],
+    body,
+    columnStyles:{0:{cellWidth:36},1:{cellWidth:80},2:{cellWidth:22},3:{cellWidth:22},4:{cellWidth:18},5:{cellWidth:18},6:{cellWidth:18},7:{cellWidth:18},8:{cellWidth:22},9:{cellWidth:23}}});
+  let y=doc.lastAutoTable.finalY+4;
+  doc.autoTable({startY:y,theme:"grid",margin:{left:R-70},tableWidth:70,styles:{...st,fontSize:8.5},headStyles:{...st,fontSize:8.5,fillColor:[225,225,225],fontStyle:"bold"},
+    head:[[{content:"TAUX DE COMMISSION",colSpan:2}],["Taux d'activité","Taux comm."]],body:[["95 à 100 %","1,20 %"],["80 à 94 %","0,70 %"],["moins de 80 %","0,50 %"]],
+    didParseCell:h=>{ if(h.section==="body" && h.row.index===(D.comm===0.012?0:D.comm===0.007?1:2)){ h.cell.styles.fontStyle="bold"; h.cell.styles.fillColor=[235,245,235]; } }});
+  doc.setFont("times","normal"); doc.setFontSize(8.5);
+  ["NB : l'évaluation des activités administratives est faite par la Direction Générale selon le barème :","1- Documents administratifs transmis dans le délai = 100 % / après le délai = 0 %",
+   "2- Inventaire physique : écarts > 3 unités de vente sur l'ensemble du stock = -5 % sur la moyenne","3- Rapports de synthèse incomplets = -5 % sur la moyenne"].forEach((t,i)=>doc.text(t,L,y+4+i*4.5));
+  y=Math.max(doc.lastAutoTable.finalY,y+20)+3;
+  const bh=24, bw=(R-L-80-8)/3; if(y+bh>H-8){ doc.addPage(); y=15; }
+  [["LE COMMERCIAL",p.nom||""],["LA COMPTABILITÉ",""],["LE DIRECTEUR GÉNÉRAL",dgName(p)]].forEach(([t,nm],i)=>{ const x=L+i*(bw+4); doc.setLineWidth(.35); doc.setDrawColor(0); doc.rect(x,y,bw,bh);
+    doc.setFont("times","bold"); doc.setFontSize(9); doc.text(t,x+bw/2,y+4,{align:"center"}); if(i===0) drawSig(k,x+4,y+5,bw-8,bh-10,p);
+    if(nm){ doc.setFont("times","normal"); doc.setFontSize(8.5); doc.text(nm,x+bw/2,y+bh-1.8,{align:"center"}); } });
+  await saveFile(cvName(m,"pdf"),doc.output("blob"));
 }
 
 // ================= LISTES =================
