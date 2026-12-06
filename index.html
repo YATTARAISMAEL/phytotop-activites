@@ -2019,7 +2019,7 @@ function cvData(m){
     const objRaw=cv.obj&&hasVal(cv.obj[L.k])?cv.obj[L.k]:(hasVal(prev[L.k])?prev[L.k]:L.obj), obj=num(objRaw);
     let s=[0,0,0,0], real;
     if(L.single){ const ov=cv.s&&cv.s[L.k]; real=hasVal(ov)?num(ov):(L.k==="recouv"?A.recouv:0); }
-    else { const ov=(cv.s&&Array.isArray(cv.s[L.k]))?cv.s[L.k]:[]; s=[0,1,2,3].map(i=>hasVal(ov[i])?num(ov[i]):(L.auto?A[L.k][i]:0)); real=s.reduce((a,b)=>a+b,0); }
+    else { const raw=cv.s&&cv.s[L.k], ov=Array.isArray(raw)?raw:(hasVal(raw)?[String(raw),"0","0","0"]:[]); s=[0,1,2,3].map(i=>hasVal(ov[i])?num(ov[i]):(L.auto?A[L.k][i]:0)); real=s.reduce((a,b)=>a+b,0); }
     out.lines[L.k]={obj,objRaw,s,real,pct:obj?real/obj:0};
   }
   const lim=(()=>{ const [y,mm]=m.split("-").map(Number); return iso(new Date(y,mm,5)); })(); // le 5 du mois suivant
@@ -2043,7 +2043,7 @@ function canevasCard(m){
     <div class="scroll"><table style="font-size:13px"><thead><tr><th>Action</th><th>Objectif</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>Total</th><th>%</th></tr></thead><tbody>
     ${CV_LINES.map(L=>{ const x=D.lines[L.k];
       return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill" style="background:#2e7d32;color:#fff">⚙ AUTO</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
-        ${L.single?`<td colspan="4">${inp("cvS_"+L.k,cv.s&&hasVal(cv.s[L.k])?cv.s[L.k]:(L.k==="recouv"?x.real:""),110)}</td>`:[0,1,2,3].map(i=>`<td>${inp(`cvS_${L.k}_${i}`,(cv.s&&Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k][i]))?cv.s[L.k][i]:(L.auto?x.s[i]:""),L.money?90:40)}</td>`).join("")}
+        ${L.single?`<td colspan="4">${inp("cvS_"+L.k,cv.s&&hasVal(cv.s[L.k])?cv.s[L.k]:(L.k==="recouv"?x.real:""),110)}</td>`:[0,1,2,3].map(i=>`<td>${inp(`cvS_${L.k}_${i}`,(cv.s&&cv.s[L.k]!=null&&!Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k]))?(i?"0":cv.s[L.k]):(cv.s&&Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k][i]))?cv.s[L.k][i]:(L.auto?x.s[i]:""),L.money?90:40)}</td>`).join("")}
         <td style="text-align:right;font-weight:700">${L.money?fmtN(x.real):x.real}</td><td style="text-align:right;font-weight:700">${pc(x.pct)}</td></tr>`; }).join("")}
     <tr><td>Date d'arrivée des documents administratifs au siège</td><td colspan="5"><input type="date" id="cvDocs" value="${esc(D.dateDocs)}" style="padding:7px 6px"> <span class="muted">avant le ${fr(D.lim)} = 100 %</span></td><td></td><td style="text-align:right;font-weight:700">${pc(D.docs)}</td></tr>
     </tbody></table></div>
@@ -2061,7 +2061,7 @@ function bindCanevas(m){
   for(const L of CV_LINES){
     const o=document.getElementById("cvO_"+L.k); if(o) o.onchange=()=>upd(cv=>{ cv.obj[L.k]=o.value.trim(); });
     if(L.single){ const e=document.getElementById("cvS_"+L.k); if(e) e.onchange=()=>upd(cv=>{ cv.s[L.k]=e.value.trim(); }); }
-    else [0,1,2,3].forEach(i=>{ const e=document.getElementById(`cvS_${L.k}_${i}`); if(e) e.onchange=()=>upd(cv=>{ const a=Array.isArray(cv.s[L.k])?cv.s[L.k]:["","","",""]; a[i]=e.value.trim(); cv.s[L.k]=a; }); });
+    else [0,1,2,3].forEach(i=>{ const e=document.getElementById(`cvS_${L.k}_${i}`); if(e) e.onchange=()=>upd(cv=>{ const o=cv.s[L.k], a=Array.isArray(o)?o:(hasVal(o)?[String(o),"0","0","0"]:["","","",""]); a[i]=e.value.trim(); cv.s[L.k]=a; }); });
   }
   $("#cvDocs").onchange=e=>upd(cv=>{ cv.dateDocs=e.target.value; });
   $("#cvInv").onchange=e=>upd(cv=>{ cv.inv=e.target.checked; });
