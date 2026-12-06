@@ -395,6 +395,8 @@ const nf = f => { const g={...f}; g.type=g.type||"Formation"; g.fin=g.fin||(g.da
   g.participants=(g.participants||[]).map(p=>({...p, date:p.date||g.date})); return g; };
 const statut = f => { const t=today(); return t < f.date ? "À venir" : t > f.fin ? "Clôturée" : "En cours"; };
 const periode = f => `du ${fr(f.date)} au ${fr(f.fin)}`;
+const rapPeriode = f => { const r=f.rapport||{}, du=r.du||f.date, au=r.au||f.fin; return `du ${fr(du)} au ${fr(au)}`; };
+const rapDates = f => { const r=f.rapport||{}; if(r.dates&&r.dates.trim()) return r.dates.trim(); const d=seances(f); return d.length?d.join(", "):rapPeriode(f); };
 const actLabel = f => `${f.type||"Formation"} des ${pubLabel(f.public)}`;
 const seances = f => [...new Set((f.participants||[]).map(p=>p.date).filter(Boolean))].sort().map(fr);
 const val = id => { const el=document.getElementById(id); return el ? el.value.trim() : ""; };
@@ -835,7 +837,10 @@ function renderDetail(){
   ${photosCard(f.id)}
   <div class="card">
     <div class="head"><h2>Rapport d'activité</h2></div>
-    <p class="muted" style="margin:-4px 0 10px">L'effectif présent et les dates se calculent tout seuls.</p>
+    <p class="muted" style="margin:-4px 0 10px">L'effectif présent se calcule tout seul. Les dates sont proposées automatiquement : tu peux les changer pour le rapport.</p>
+    <div class="row"><div><label>Période du rapport : du</label><input type="date" id="rDu" value="${esc(r.du||f.date||"")}"></div><div><label>au</label><input type="date" id="rAu" value="${esc(r.au||f.fin||"")}"></div></div>
+    <div class="mt"><label>Date(s) de l'activité</label><input id="rDates" value="${esc(r.dates||"")}" placeholder="${esc((seances(f).join(", "))||"ex. 05/11/2026, 12/11/2026")}"></div>
+    <div class="mt"></div>
     <label>Quelle est l'activité réalisée ?</label><textarea id="rAct" placeholder="${esc(actLabel(f)+(f.theme?" sur "+f.theme:""))}">${esc(r.activite||"")}</textarea>
     <div class="mt"><label>Quel est le problème identifié ?</label><textarea id="rPb">${esc(r.probleme||"")}</textarea></div>
     <div class="mt"><label>Quelle est la solution apportée ?</label><textarea id="rSol">${esc(r.solution||"")}</textarea></div>
@@ -852,7 +857,8 @@ function renderDetail(){
   $("#dDel").onclick=async()=>{ if(await askConfirm(`Supprimer l'activité de ${f.localite} (${periode(f)}) et ses ${ps.length} personnes ?`)){ openId=null; delF(f.id); toast("Activité supprimée"); } };
   $("#dPdf").onclick=()=>exportPdf([fd],"par",0,null,true);
   $("#dXls").onclick=()=>exportXls([fd],"par",null);
-  $("#rSave").onclick=()=>{ saveF({...f,rapport:{activite:val("rAct"),probleme:val("rPb"),solution:val("rSol"),ambNom:val("rAmb"),ambTel:val("rAmbTel"),etape:val("rNext")}}); toast("Rapport enregistré"); };
+  $("#rSave").onclick=()=>{ const du=val("rDu"), au=val("rAu"); if(du&&au&&au<du) return toast("La date de fin doit être après la date de début");
+    saveF({...f,rapport:{du:du&&du!==f.date?du:"",au:au&&au!==f.fin?au:"",dates:val("rDates"),activite:val("rAct"),probleme:val("rPb"),solution:val("rSol"),ambNom:val("rAmb"),ambTel:val("rAmbTel"),etape:val("rNext")}}); toast("Rapport enregistré"); };
   D.querySelectorAll("[data-pid]").forEach(b=>b.onclick=async()=>{
     const p=ps.find(x=>x.id===b.dataset.pid);
     if(await askConfirm(`Retirer ${p.nom} de la liste ?`,"Retirer")) saveF({...f,participants:f.participants.filter(x=>x.id!==p.id)});
@@ -1960,14 +1966,14 @@ function onePage(k,f,blank,withRapport){
   const tbl=o=>doc.autoTable({theme:"grid",margin:{left:L,right:L,bottom:12},styles:sm,headStyles:{fillColor:[255,255,255],textColor:0,fontStyle:"bold",lineColor:[60,60,60],lineWidth:.25,fontSize:8.5,cellPadding:1.4},...o});
   const under=(t,y,size)=>{ doc.setFont("times","bold"); doc.setFontSize(size); doc.text(t,W/2,y,{align:"center"}); const w=doc.getTextWidth(t); doc.setLineWidth(.35); doc.line(W/2-w/2,y+1,W/2+w/2,y+1); };
   try{ doc.addImage(LOGO,"JPEG",L-1,3.5,11*LOGO_R,11); }catch(e){ console.error(e); }
-  const d=seances(f), dates=d.length?d.join(", "):periode(f), lieu=[f.lieu,f.localite].filter(Boolean).join(", ");
+  const dates=rapDates(f), lieu=[f.lieu,f.localite].filter(Boolean).join(", ");
   const h=ps.filter(x=>x.sexe==="H").length, fm=ps.filter(x=>x.sexe==="F").length, nRev=ps.filter(x=>/revend/i.test(x.fonction||"")).length;
   const eff=ps.length+((h||fm)?` (${h} H, ${fm} F)`:"")+(f.public===MIX?` — ${ps.length-nRev} prod., ${nRev} rev.`:"");
   let y;
   if(withRapport){
     under("RAPPORT D'ACTIVITÉ DU COMMERCIAL ("+(f.type||"formation").toLowerCase()+")",19,11.5);
     const B={fontStyle:"bold",cellWidth:31,fillColor:[242,246,242]};
-    tbl({startY:23,body:[["Date / période",periode(f).replace(/^du/,"Du"),"Effectif présent",eff],["Animateur",f.animateur||p.nom||"","Fonction",f.fonction||p.fonction||""],["Contact",f.contactAnim||p.contact||"","Zone",p.zone||""],
+    tbl({startY:23,body:[["Date / période",rapPeriode(f).replace(/^du/,"Du"),"Effectif présent",eff],["Animateur",f.animateur||p.nom||"","Fonction",f.fonction||p.fonction||""],["Contact",f.contactAnim||p.contact||"","Zone",p.zone||""],
       ["Produit ciblé",f.produit||"","Culture ciblée",f.culture||""],["Lieu / Village",lieu,"Date(s) activité",dates],["Ambassadeur",r.ambNom||"","Contact ambassadeur",r.ambTel||""]],
       columnStyles:{0:B,2:B}});
     const act=r.activite||(actLabel(f)+(f.theme?" sur le thème : "+f.theme:""));
@@ -2035,9 +2041,9 @@ function exportXls(list,m,s){
     const used=new Set();
     for(const f of list){
       const r=f.rapport||{}, ps=f.participants, d=seances(f), p=profilFor(f);
-      const aoa=[["RAPPORT D'ACTIVITÉ DU COMMERCIAL ("+f.type.toLowerCase()+")"],["Période",periode(f)],["Animateur",f.animateur||p.nom||""],["Fonction",f.fonction||p.fonction||""],["Contact",f.contactAnim||p.contact||""],["Zone",p.zone||""],
+      const aoa=[["RAPPORT D'ACTIVITÉ DU COMMERCIAL ("+f.type.toLowerCase()+")"],["Période",rapPeriode(f)],["Animateur",f.animateur||p.nom||""],["Fonction",f.fonction||p.fonction||""],["Contact",f.contactAnim||p.contact||""],["Zone",p.zone||""],
         ["Activité réalisée",r.activite||actLabel(f)+(f.theme?" — "+f.theme:"")],["Problème identifié",r.probleme||""],["Solution apportée",r.solution||""],["Produit ciblé",f.produit||""],["Culture ciblée",f.culture||""],
-        ["Dates",d.join(", ")],["Lieu / Village",[f.lieu,f.localite].filter(Boolean).join(", ")],["Effectif présent",ps.length],["Ambassadeur",r.ambNom||""],["Contact ambassadeur",r.ambTel||""],["Prochaine étape",r.etape||""],[],
+        ["Dates",rapDates(f)],["Lieu / Village",[f.lieu,f.localite].filter(Boolean).join(", ")],["Effectif présent",ps.length],["Ambassadeur",r.ambNom||""],["Contact ambassadeur",r.ambTel||""],["Prochaine étape",r.etape||""],[],
         ["LISTE DES PERSONNES TOUCHÉES"],["N°","Date","Nom et prénoms","Localité","Fonction","Sexe","Contact cel ou WhatsApp","Signature"],...ps.map((x,i)=>[i+1,fr(x.date),x.nom,x.structure||"",x.fonction||"",x.sexe||"",x.tel||"",""])];
       const ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=[{wch:20},{wch:12},{wch:32},{wch:20},{wch:18},{wch:6},{wch:18},{wch:16}];
       let name=`${f.date.slice(5,7)}-${f.date.slice(0,4)} ${f.localite}`.replace(/[\[\]\:\*\?\/\\]/g," ").slice(0,28), base=name, n=2;
