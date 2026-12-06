@@ -98,6 +98,15 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 .phgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;border:1px solid var(--bd);cursor:pointer;display:block}
 .phview img{max-width:100%;max-height:65vh;display:block;margin:0 auto 10px;border-radius:8px}
 .hidden{display:none!important}
+#printArea{display:none}
+@media print{
+  body.printing>*:not(#printArea){display:none!important}
+  body.printing{background:#fff!important;padding:0!important;margin:0!important}
+  body.printing #printArea{display:block}
+  #printArea .pp{overflow:hidden;display:flex;align-items:center;justify-content:center;page-break-after:always;break-after:page;margin:0;padding:0}
+  #printArea .pp:last-child{page-break-after:auto;break-after:auto}
+  #printArea .pp img{max-width:100%;max-height:100%;display:block}
+}
 .scroll{overflow-x:auto}
 </style>
 </head>
@@ -2272,9 +2281,11 @@ async function previewPdf(filename,blob){
       <button class="btn ghost sm" id="pvX">Fermer</button><button class="btn sec sm" id="pvPrint">🖨 Imprimer</button><button class="btn sm" id="pvGo">📤 Envoyer</button></div>
     <div id="pvPages" style="flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;font-size:14px">Préparation de l'aperçu…</div></div></div>`;
   return new Promise(resolve=>{
-    $("#pvX").onclick=()=>{ root.innerHTML=""; resolve(false); };
-    $("#pvGo").onclick=()=>{ root.innerHTML=""; resolve(true); };
-    $("#pvPrint").onclick=()=>printPdf(blob);
+    const pages=[]; let land=false, ready=false;
+    const pb=$("#pvPrint"); pb.disabled=true; pb.textContent="⏳ Imprimer";
+    $("#pvX").onclick=()=>{ clearPrint(); root.innerHTML=""; resolve(false); };
+    $("#pvGo").onclick=()=>{ clearPrint(); root.innerHTML=""; resolve(true); };
+    pb.onclick=()=>{ if(!ready) return toast("Patiente, la préparation de l'impression n'est pas finie"); setPrint(pages,land); window.print(); };
     (async()=>{
       const box=$("#pvPages");
       try{
@@ -2291,28 +2302,28 @@ async function previewPdf(filename,blob){
           box.appendChild(c);
           const lab=document.createElement("div"); lab.textContent=`Page ${n} / ${pdf.numPages}`; lab.style.fontSize="12px"; box.appendChild(lab);
           await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+          // version haute définition pour l'impression
+          if(n===1) land=v0.width>v0.height;
+          const pv=pg.getViewport({scale:2.4}), pc2=document.createElement("canvas"); pc2.width=pv.width; pc2.height=pv.height;
+          const px=pc2.getContext("2d"); px.fillStyle="#fff"; px.fillRect(0,0,pc2.width,pc2.height); await pg.render({canvasContext:px,viewport:pv}).promise;
+          pages.push(pc2.toDataURL("image/jpeg",.93));
         }
+        ready=true; setPrint(pages,land); const b2=document.getElementById("pvPrint"); if(b2){ b2.disabled=false; b2.textContent="🖨 Imprimer"; }
       }catch(e){ console.error(e); if(document.getElementById("pvPages")) box.innerHTML="Aperçu impossible sur cet appareil (connexion ?). Tu peux quand même envoyer le document."; }
     })();
   });
 }
-// Impression : chaque page du PDF devient une image A4, imprimée depuis un cadre caché (marche aussi sur téléphone)
-async function printPdf(blob){
-  const btn=document.getElementById("pvPrint"); if(btn){ btn.disabled=true; btn.textContent="⏳ Préparation…"; }
-  try{
-    const lib=await loadPdfJs(), pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise, imgs=[]; let land=false;
-    for(let n=1;n<=pdf.numPages;n++){ const pg=await pdf.getPage(n), v0=pg.getViewport({scale:1}); if(n===1) land=v0.width>v0.height;
-      const vp=pg.getViewport({scale:2.2}), c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
-      const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); await pg.render({canvasContext:x,viewport:vp}).promise; imgs.push(c.toDataURL("image/jpeg",.92)); }
-    const old=document.getElementById("printFrame"); if(old) old.remove();
-    const f=document.createElement("iframe"); f.id="printFrame"; f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden"; document.body.appendChild(f);
-    const d=f.contentWindow.document;
-    d.open(); d.write(`<!doctype html><html><head><title>Impression</title><style>@page{size:A4 ${land?"landscape":"portrait"};margin:0}html,body{margin:0;padding:0}img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>${imgs.map(u=>`<img src="${u}">`).join("")}</body></html>`); d.close();
-    await new Promise(r=>{ const all=[...d.images]; let k=all.length; if(!k) return r(); all.forEach(im=>{ if(im.complete){ if(--k===0) r(); } else im.onload=im.onerror=()=>{ if(--k===0) r(); }; }); });
-    f.contentWindow.focus(); f.contentWindow.print();
-  }catch(e){ console.error(e); toast("Impression impossible sur cet appareil : envoie le PDF puis imprime-le depuis le lecteur PDF"); }
-  finally{ const b=document.getElementById("pvPrint"); if(b){ b.disabled=false; b.textContent="🖨 Imprimer"; } }
+// Impression : les pages du PDF (images A4) sont placées dans #printArea ; à l'impression on ne montre qu'elles, sans marges
+function setPrint(urls,land){
+  let A=document.getElementById("printArea"); if(!A){ A=document.createElement("div"); A.id="printArea"; document.body.appendChild(A); }
+  let st=document.getElementById("printPageStyle"); if(!st){ st=document.createElement("style"); st.id="printPageStyle"; document.head.appendChild(st); }
+  // dimensions un peu inférieures à la feuille pour éviter les pages coupées ou vides
+  const w=land?"296mm":"209mm", h=land?"209mm":"296mm";
+  st.textContent=`@media print{@page{size:A4 ${land?"landscape":"portrait"};margin:0} #printArea .pp{width:${w};height:${h}}}`;
+  A.innerHTML=urls.map(u=>`<div class="pp"><img src="${u}"></div>`).join("");
+  document.body.classList.add("printing");
 }
+function clearPrint(){ document.body.classList.remove("printing"); const A=document.getElementById("printArea"); if(A) A.innerHTML=""; }
 async function saveFile(filename,data){
   if(/\.pdf$/i.test(filename) && data instanceof Blob){ if(!await previewPdf(filename,data)) return; }
   if(!dl){ toast("Téléchargement impossible sur cet appareil"); return; }
