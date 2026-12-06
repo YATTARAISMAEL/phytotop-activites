@@ -1997,7 +1997,7 @@ const cvWeek = d => { const j=+String(d).slice(8,10); return j<=7?0:j<=14?1:j<=2
 function cvAuto(m){ // valeurs calculées à partir des formations et de la fin de mois
   const plant=[0,0,0,0], vend=[0,0,0,0];
   for(const f of formations) for(const p of (f.participants||[])){ if(!(p.date||"").startsWith(m)) continue;
-    const rev = f.public==="Revendeurs" || (f.public===MIX && /revend/i.test(p.fonction||""));
+    const fo=p.fonction||"", rev = /revend|vendeur|magasin/i.test(fo) || (f.public==="Revendeurs" && !/producteur|planteur|encadreur|applicateur/i.test(fo));
     (rev?vend:plant)[cvWeek(p.date)]++; }
   return {plant,vend,recouv:fdmTot(finmois.find(x=>x.id===m)||{}).TR};
 }
