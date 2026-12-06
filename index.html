@@ -1987,7 +1987,6 @@ function renderSendCard(){
 const CV_LINES=[
   {k:"plant",row:8,grp:"dev",t:"Former les planteurs, les encadreurs agricoles et autres utilisateurs (nombre minimum à former)",obj:20,auto:true},
   {k:"essai",row:10,grp:"dev",t:"Mettre en place des essais de démonstration",obj:1},
-  {k:"atr",row:11,grp:"dev",t:"Visiter l'ATR (préparation et évaluation de son activité)",obj:1},
   {k:"promo",row:12,grp:"dist",t:"Faire une vente promotionnelle dans les magasins phytosanitaires de la zone",obj:1},
   {k:"vend",row:13,grp:"dist",t:"Former les vendeurs des revendeurs (nombre à former)",obj:10,auto:true},
   {k:"recouv",row:15,grp:"dist",t:"Taux de recouvrement CA",obj:"",auto:true,money:true},
@@ -2016,7 +2015,7 @@ function cvData(m){
   }
   const lim=(()=>{ const [y,mm]=m.split("-").map(Number); return iso(new Date(y,mm,5)); })(); // le 5 du mois suivant
   out.docs=cv.dateDocs?(cv.dateDocs<=lim?1:0):1; out.dateDocs=cv.dateDocs||""; out.lim=lim;
-  out.a=(CV_LINES.reduce((s,L)=>s+out.lines[L.k].pct,0)+out.docs)/8;
+  out.a=(CV_LINES.reduce((s,L)=>s+out.lines[L.k].pct,0)+out.docs)/(CV_LINES.length+1);
   out.b=cv.inv?-0.05:0; out.c=cv.rap?-0.05:0; out.total=out.a+out.b+out.c;
   out.comm=out.total>=0.95?0.012:out.total>=0.8?0.007:0.005;
   out.redac=cv.redac||today(); out.inv=!!cv.inv; out.rap=!!cv.rap;
@@ -2077,7 +2076,7 @@ async function exportCanevasXls(m){
       else { ["E","F","G","H"].forEach((c,i)=>{ ws.getCell(c+r).value=x.s[i]; if(L.money) ws.getCell(c+r).numFmt="#,##0"; }); F("I"+r,`E${r}+F${r}+G${r}+H${r}`,x.real); if(L.money) ws.getCell("I"+r).numFmt="#,##0"; }
       F("J"+r,`IF(D${r}=0,0,I${r}/D${r})`,x.pct); }
     ws.getCell("J18").value=D.docs;
-    F("J19","SUM(J8:J18)/8",D.a); ws.getCell("J22").value=D.b; ws.getCell("J23").value=D.c; F("J24","J19+J22+J23",D.total);
+    F("J19","(J8+J10+J12+J13+J15+J17+J18)/7",D.a); ws.getCell("J22").value=D.b; ws.getCell("J23").value=D.c; F("J24","J19+J22+J23",D.total);
     wb.calcProperties={...(wb.calcProperties||{}),fullCalcOnLoad:true};
     await saveFile(cvName(m,"xlsx"),new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   }catch(e){ console.error(e); toast("Impossible de créer le fichier Excel"); }
@@ -2094,7 +2093,7 @@ async function exportCanevasPdf(m){
     return L2.single?[{content:L2.t,styles:{halign:"left"}},"",o,{content:money?fmtN(x.real):n(x.real),colSpan:4},money?fmtN(x.real):String(x.real),{content:pc(x.pct),styles:B}]
       :[{content:L2.t,styles:{halign:"left"}},"",o,...x.s.map(v=>money?(v?fmtN(v):""):n(v)),money?fmtN(x.real):String(x.real),{content:pc(x.pct),styles:B}]; };
   const grp=(t,rs)=>rs.map((r,i)=>i?r:[{content:t,rowSpan:rs.length,styles:{...B,halign:"center"}},...r]);
-  const body=[...grp("ACTIVITÉS DE DÉVELOPPEMENT DES PRODUITS",[row("plant"),row("essai"),row("atr")]),...grp("ACTIVITÉS DE DISTRIBUTION",[row("promo"),row("vend"),row("recouv"),row("kara")]),
+  const body=[...grp("ACTIVITÉS DE DÉVELOPPEMENT DES PRODUITS",[row("plant"),row("essai")]),...grp("ACTIVITÉS DE DISTRIBUTION",[row("promo"),row("vend"),row("recouv"),row("kara")]),
     [{content:"ACTIVITÉS ADMINISTRATIVES",styles:B},{content:"Date d'arrivée des documents administratifs au siège"+(D.dateDocs?" : "+fr(D.dateDocs):""),styles:{halign:"left"}},{content:"avant le 5 du mois = 100 %, après = 0 %",colSpan:6},"",{content:pc(D.docs),styles:B}],
     [{content:"TAUX MOYEN D'ACTIVITÉS TERRAIN RÉALISÉES DANS LE MOIS (a)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.a),styles:{...B,fillColor:[230,230,230]}}],
     [{content:"ACTIVITÉS ADMINISTRATIVES",rowSpan:2,styles:B},{content:"Inventaire stock physique / écarts",styles:{halign:"left"}},{content:"déduction = -5 %",colSpan:6},"(b)",{content:pc(D.b),styles:B}],
