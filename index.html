@@ -2020,16 +2020,17 @@ function cvData(m){
   return out;
 }
 const pc = x => (Math.round(x*1000)/10).toString().replace(".",",")+" %";
-let cvOpen=false;
+let cvOpen=true;
 function canevasCard(m){
   const D=cvData(m), cv=fdmDoc(m).canevas||{};
   const inp=(id,v,w,extra="")=>`<input id="${id}" inputmode="decimal" value="${esc(v)}" style="padding:7px 6px;width:${w}px" ${extra}>`;
   return `<div class="card" id="cvCard">
     <div class="head" style="margin-bottom:${cvOpen?10:0}px;cursor:pointer" id="cvTog"><h2>📋 Caneva d'activité du mois</h2><span class="muted"><b style="color:${D.total>=0.95?"#2e7d32":D.total>=0.8?"#9a6700":"#c62828"}">${pc(D.total)}</b> ${cvOpen?"▲":"▼"}</span></div>
+    <div class="banner" style="margin:${cvOpen?0:10}px 0 ${cvOpen?10:0}px;background:#e8f3e9;border-color:#a5d6a7;color:#1b5e20">⚙ Rempli automatiquement depuis tes formations : <b>${D.lines.plant.real}</b> planteur(s) / encadreur(s) formé(s) et <b>${D.lines.vend.real}</b> vendeur(s) de revendeurs formé(s) en ${esc(moisLabel(m).toLowerCase())}, recouvrement <b>${fmtN(D.lines.recouv.real)}</b> F.</div>
     ${cvOpen?`<p class="muted" style="margin:0 0 8px">Les formations de planteurs et de vendeurs et le recouvrement se remplissent tout seuls (S1 = du 1 au 7, S2 = 8 au 14, S3 = 15 au 21, S4 = 22 à la fin). Tu peux tout corriger.</p>
     <div class="scroll"><table style="font-size:13px"><thead><tr><th>Action</th><th>Objectif</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>Réalisé</th><th>%</th></tr></thead><tbody>
     ${CV_LINES.map(L=>{ const x=D.lines[L.k];
-      return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill">auto</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
+      return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill" style="background:#2e7d32;color:#fff">⚙ AUTO</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
         ${L.single?`<td colspan="4">${inp("cvS_"+L.k,cv.s&&hasVal(cv.s[L.k])?cv.s[L.k]:(L.k==="recouv"?x.real:""),110)}</td>`:[0,1,2,3].map(i=>`<td>${inp(`cvS_${L.k}_${i}`,(cv.s&&cv.s[L.k]&&hasVal(cv.s[L.k][i]))?cv.s[L.k][i]:(L.auto?x.s[i]:""),40)}</td>`).join("")}
         <td style="text-align:right">${L.k==="recouv"?fmtN(x.real):x.real}</td><td style="text-align:right;font-weight:700">${pc(x.pct)}</td></tr>`; }).join("")}
     <tr><td>Date d'arrivée des documents administratifs au siège</td><td colspan="5"><input type="date" id="cvDocs" value="${esc(D.dateDocs)}" style="padding:7px 6px"> <span class="muted">avant le ${fr(D.lim)} = 100 %</span></td><td></td><td style="text-align:right;font-weight:700">${pc(D.docs)}</td></tr>
