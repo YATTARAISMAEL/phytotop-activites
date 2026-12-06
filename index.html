@@ -2027,7 +2027,8 @@ function cvData(m){
   out.a=(CV_LINES.reduce((s,L)=>s+out.lines[L.k].pct,0)+out.docs)/(CV_LINES.length+1);
   out.b=cv.inv?-0.05:0; out.c=cv.rap?-0.05:0; out.total=out.a+out.b+out.c;
   out.comm=out.total>=0.95?0.012:out.total>=0.8?0.007:0.005;
-  out.redac=cv.redac||today(); out.inv=!!cv.inv; out.rap=!!cv.rap;
+  { const d0=m+"-01", d1=fdmFin(m), r=cv.redac||today(); out.redac=r<d0?d0:r>d1?d1:r; } // dans le mois concerné, au plus tard son dernier jour
+  out.inv=!!cv.inv; out.rap=!!cv.rap;
   return out;
 }
 const pc = x => (Math.round(x*1000)/10).toString().replace(".",",")+" %";
@@ -2047,7 +2048,7 @@ function canevasCard(m){
     <tr><td>Date d'arrivée des documents administratifs au siège</td><td colspan="5"><input type="date" id="cvDocs" value="${esc(D.dateDocs)}" style="padding:7px 6px"> <span class="muted">avant le ${fr(D.lim)} = 100 %</span></td><td></td><td style="text-align:right;font-weight:700">${pc(D.docs)}</td></tr>
     </tbody></table></div>
     <div class="row mt"><label class="chk"><input type="checkbox" id="cvInv" ${D.inv?"checked":""}> Écarts d'inventaire (−5 %)</label><label class="chk"><input type="checkbox" id="cvRap" ${D.rap?"checked":""}> Rapports de synthèse incomplets (−5 %)</label></div>
-    <div class="row mt"><div><label>Date de rédaction</label><input type="date" id="cvRed" value="${esc(D.redac)}"></div></div>
+    <div class="row mt"><div><label>Date de rédaction</label><input type="date" id="cvRed" min="${m}-01" max="${fdmFin(m)}" value="${esc(D.redac)}"></div><div class="muted" style="align-self:flex-end;padding-bottom:10px">entre le 01/${m.slice(5)} et le ${fr(fdmFin(m))}</div></div>
     <div class="stats" style="margin-top:10px"><div class="stat"><b>${pc(D.a)}</b><span>taux moyen terrain (a)</span></div><div class="stat"><b>${pc(D.total)}</b><span>taux général (a + b + c)</span></div><div class="stat"><b>${pc(D.comm).replace(",0 %"," %")}</b><span>taux de commission</span></div></div>
     <div class="actions" style="margin-top:12px"><button class="btn" id="cvPdf">📤 Caneva d'activité (PDF)</button><button class="btn sec" id="cvXls">⬇ Excel</button></div>`:""}
   </div>`;
@@ -2065,7 +2066,7 @@ function bindCanevas(m){
   $("#cvDocs").onchange=e=>upd(cv=>{ cv.dateDocs=e.target.value; });
   $("#cvInv").onchange=e=>upd(cv=>{ cv.inv=e.target.checked; });
   $("#cvRap").onchange=e=>upd(cv=>{ cv.rap=e.target.checked; });
-  $("#cvRed").onchange=e=>upd(cv=>{ cv.redac=e.target.value; });
+  $("#cvRed").onchange=e=>{ const v=e.target.value; if(v && (v<m+"-01" || v>fdmFin(m))){ toast(`La date de rédaction doit être entre le 01/${m.slice(5)} et le ${fr(fdmFin(m))}`); e.target.value=cvData(m).redac; return; } upd(cv=>{ cv.redac=v; }); };
   $("#cvPdf").onclick=()=>exportCanevasPdf(m).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); });
   $("#cvXls").onclick=()=>exportCanevasXls(m);
 }
