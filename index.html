@@ -143,12 +143,12 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
     <div style="display:flex;gap:6px"><button class="prof" id="teamBtn">👥</button><button class="prof" id="profBtn">👤 Mon profil</button><button class="prof" id="outBtn" title="Se déconnecter" style="display:none">⏻ Déconnexion</button></div>
   </div>
   <nav>
-    <button data-tab="form" class="on">Formations</button>
+    <button data-tab="bilan" class="on">Tableau de bord</button>
+    <button data-tab="form">Formations</button>
     <button data-tab="visites">Visites</button>
     <button data-tab="missions">Missions</button>
     <button data-tab="magasin">Magasin</button>
     <button data-tab="fdm">Fin de mois</button>
-    <button data-tab="bilan">Tableau de bord</button>
     <button data-tab="listes">Listes</button>
     <button data-tab="contacts">Contacts</button>
   </nav>
@@ -157,12 +157,12 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 <main>
   <div id="banner"></div>
   <div id="rappels"></div>
-  <section id="tab-form"><div id="fList"></div><div id="fDetail" class="hidden"></div></section>
+  <section id="tab-form" class="hidden"><div id="fList"></div><div id="fDetail" class="hidden"></div></section>
   <section id="tab-visites" class="hidden"></section>
   <section id="tab-missions" class="hidden"></section>
   <section id="tab-magasin" class="hidden"></section>
   <section id="tab-fdm" class="hidden"></section>
-  <section id="tab-bilan" class="hidden"></section>
+  <section id="tab-bilan"></section>
 
   <section id="tab-listes" class="hidden">
     <div class="card">
@@ -568,7 +568,7 @@ function setBanner(html){ $("#banner").innerHTML = html ? `<div class="banner">$
 })();
 
 // ================= tabs / render =================
-var tab="form";
+var tab="bilan";
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   tab=b.dataset.tab;
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
@@ -1630,6 +1630,7 @@ function renderFinMois(){
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn" id="fdmPdf">📤 Fin de mois (PDF)</button><button class="btn sec" id="fdmXls">⬇ Excel</button></div>
   </div>
+  ${fdmSavedCard()}
   ${canevasCard(fdmMonth)}
   <div class="card">
     <div class="head" style="margin-bottom:6px"><h2>💰 État de caisse</h2></div>
@@ -1642,7 +1643,7 @@ function renderFinMois(){
   </div>
   ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
   $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
-  bindCanevas(fdmMonth);
+  bindCanevas(fdmMonth); bindFdmSaved();
   const setField=(f,v)=>{ const d=fdmDoc(fdmMonth); saveFdm({...d,[f]:v.trim()}); };
   $("#fdmDeb").onchange=e=>setField("soldeDebut",e.target.value);
   const man=document.getElementById("fdmMan"); if(man) man.onchange=e=>setField("soldeManuel",e.target.value);
@@ -2112,6 +2113,60 @@ async function exportCanevasPdf(m){
     doc.setFont("times","bold"); doc.setFontSize(9); doc.text(t,x+bw/2,y+4,{align:"center"}); if(i===0) drawSig(k,x+4,y+5,bw-8,bh-10,p);
     if(nm){ doc.setFont("times","normal"); doc.setFontSize(8.5); doc.text(nm,x+bw/2,y+bh-1.8,{align:"center"}); } });
   await saveFile(cvName(m,"pdf"),doc.output("blob"));
+}
+
+// ----- Mois déjà saisis + import d'un fichier Excel de fin de mois -----
+function fdmSavedCard(){
+  const L=[...finmois].filter(d=>FDM_SECS.some(s=>(d[s.k]||[]).length)||hasVal(d.soldeDebut)||hasVal(d.soldeManuel)||d.canevas).sort((a,b)=>b.id.localeCompare(a.id));
+  return `<div class="card"><div class="head"><h2>📁 Mois déjà saisis</h2></div>
+    ${L.length?`<div class="scroll"><table><tbody>${L.map(d=>{ const T=fdmTot(d), n=FDM_SECS.reduce((s,x)=>s+(d[x.k]||[]).length,0);
+      return `<tr${d.id===fdmMonth?' style="background:#e8f3e9"':""}><td><b>${esc(moisLabel(d.id))}</b>${d.envoyeLe?' <span class="pill">✓ envoyé</span>':""}<div class="muted">${n} ligne(s) · ratio <b style="color:${ratioCol(T.ratio)}">${pct(T.ratio)}</b></div></td>
+        <td style="white-space:nowrap;text-align:right"><button class="btn sm" data-fdmgo="${esc(d.id)}">✏ Modifier</button> <button class="btn ghost sm" data-fdmpdf="${esc(d.id)}">📤</button></td></tr>`; }).join("")}</tbody></table></div>`
+      :`<div class="muted">Aucun mois saisi pour l'instant.</div>`}
+    <div class="actions" style="margin-top:10px"><label class="btn ghost sm" style="cursor:pointer">📥 Importer un fichier Excel de fin de mois<input type="file" id="fdmImp" accept=".xlsx,.xls" style="display:none"></label></div>
+  </div>`;
+}
+function bindFdmSaved(){
+  document.querySelectorAll("[data-fdmgo]").forEach(b=>b.onclick=()=>{ fdmMonth=b.dataset.fdmgo; fdmEdit=null; fdmOpen=null; renderFinMois(); window.scrollTo(0,0); toast("Tu peux modifier "+moisLabel(fdmMonth).toLowerCase()+" : ouvre une rubrique et touche ✏ sur une ligne"); });
+  document.querySelectorAll("[data-fdmpdf]").forEach(b=>b.onclick=()=>exportFinMoisPdf(b.dataset.fdmpdf).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); }));
+  const imp=document.getElementById("fdmImp"); if(imp) imp.onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(f) await importFinMoisXls(f); };
+}
+function xlsDate(v){
+  if(v==null||v==="") return "";
+  if(v instanceof Date && !isNaN(v)) return iso(new Date(v.getTime()+12*36e5));
+  if(typeof v==="number" && v>20000 && v<80000){ const d=new Date(Date.UTC(1899,11,30)+v*864e5); return d.toISOString().slice(0,10); }
+  const m=String(v).trim().match(/^(\d{1,2})\s*[.\/\-]\s*(\d{1,2})\s*[.\/\-]\s*(\d{2,4})$/); if(!m) return "";
+  let [_,dd,mm,yy]=m; if(yy.length===2) yy="20"+yy; return `${yy}-${mm.padStart(2,"0")}-${dd.padStart(2,"0")}`;
+}
+async function importFinMoisXls(file){
+  if(!window.XLSX) return toast("Module Excel non chargé");
+  let wb; try{ wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true}); }catch(e){ return toast("Fichier illisible"); }
+  const SPEC={carb:["DEPENSES CARBURANT",4],shell:["CARTE SHELL",3],veh:["DEPENSES VEHICU",4],div:["DEPENSES DIVERSES",4],rec:["RECAP RECOUV",4],banq:["VERSEMENT BANQUE CLIENTS",3],chq:["CHEQUE PHYTOTOP",3]};
+  const find=name=>wb.SheetNames.find(n=>norm(n)===norm(name))||wb.SheetNames.find(n=>norm(n).startsWith(norm(name).slice(0,12)));
+  const out={}, dates=[]; let nb=0;
+  for(const k in SPEC){
+    const sn=find(SPEC[k][0]); out[k]=[]; if(!sn) continue;
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""});
+    let start=rows.findIndex(r=>norm(r[0])==="date"); if(start<0) continue;
+    for(let i=start+1;i<rows.length;i++){
+      const r=rows[i], a=norm(r[0]), b=norm(r[1]);
+      if(/directeur|commercial|total/.test(a)||/total|general/.test(b)) break;
+      const date=xlsDate(r[0]), lib=String(r[1]??"").trim();
+      if(k==="rec"){ const rc=num(r[2]), vs=num(r[3]); if(!rc&&!vs) continue; out[k].push({id:uid("l"),date,lib,recouvre:String(rc),verse:vs===rc?"":String(vs)}); }
+      else if(SPEC[k][1]===4){ const q=num(r[2]), mt=num(r[3]); if(!mt) continue;
+        out[k].push(k==="carb"?{id:uid("l"),date,type:lib||"Gasoil",lieu:"",prix:q?String(Math.round(mt/q)):"",montant:String(mt)}:{id:uid("l"),date,lib,qte:r[2]===""?"":String(r[2]),montant:String(mt)}); }
+      else { const mt=num(r[2]); if(!mt) continue; out[k].push({id:uid("l"),date,lib,montant:String(mt)}); }
+      if(date) dates.push(date.slice(0,7)); nb++;
+    }
+  }
+  if(!nb) return toast("Aucune ligne trouvée : ce n'est pas un fichier de fin de mois PhytoTop ?");
+  const cnt={}; dates.forEach(m=>cnt[m]=(cnt[m]||0)+1); const best=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||fdmMonth;
+  const fix=d=>d&&d.startsWith(best)?d:(d? (d.slice(8,10)<=fdmFin(best).slice(8,10)? best+"-"+d.slice(8,10) : fdmFin(best)) : best+"-01"); // dates hors du mois ramenées dans le mois
+  for(const k in out) out[k].forEach(x=>x.date=fix(x.date));
+  const old=finmois.find(x=>x.id===best), had=old&&FDM_SECS.some(s=>(old[s.k]||[]).length);
+  if(!await askConfirm(`Importer ${nb} ligne(s) dans ${moisLabel(best).toLowerCase()} ?${had?" Les lignes déjà saisies pour ce mois seront remplacées.":""}`,"Importer")) return;
+  saveFdm({...fdmDoc(best),...out}); fdmMonth=best; fdmOpen=null; fdmEdit=null; renderFinMois(); window.scrollTo(0,0);
+  toast(`Fin de mois de ${moisLabel(best).toLowerCase()} importée ✓ — tu peux la modifier`);
 }
 
 // ================= LISTES =================
