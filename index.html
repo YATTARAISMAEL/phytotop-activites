@@ -1851,7 +1851,7 @@ async function exportFinMoisPdf(m){
     if(key==="rec"){ doc.setFont("times","bold"); doc.setFontSize(11); doc.text("SOLDE DE CAISSE ESPÈCES : "+fmtN(T.rec-T.verse),R,yy+3,{align:"right"}); yy+=8; }
     sigs(yy,false);
   }
-  k.footer();
+  { const n=doc.internal.getNumberOfPages(); if(n>1) for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont("times","normal"); doc.setFontSize(8.5); doc.text(`Page ${i}/${n}`,R,H-5,{align:"right"}); } } // pas de date d'édition
   const [yy,mm]=m.split("-"); await saveFile(`Fin_de_mois_${MOIS_FR[+mm-1]}_${yy}.pdf`,doc.output("blob"));
 }
 
