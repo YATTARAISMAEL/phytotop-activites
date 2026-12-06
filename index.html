@@ -147,6 +147,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
     <button data-tab="visites">Visites</button>
     <button data-tab="missions">Missions</button>
     <button data-tab="magasin">Magasin</button>
+    <button data-tab="fdm">Fin de mois</button>
     <button data-tab="listes">Listes</button>
     <button data-tab="contacts">Contacts</button>
   </nav>
@@ -159,6 +160,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
   <section id="tab-visites" class="hidden"></section>
   <section id="tab-missions" class="hidden"></section>
   <section id="tab-magasin" class="hidden"></section>
+  <section id="tab-fdm" class="hidden"></section>
 
   <section id="tab-listes" class="hidden">
     <div class="card">
@@ -428,7 +430,7 @@ let profils={};
 const profilFor = o => (o && o.createdBy && profils[o.createdBy]) || profil || {};
 
 // ================= store =================
-let formations = [], visites = [], missions = [], appros = [], magasin = [], profil = {};
+let formations = [], visites = [], missions = [], appros = [], magasin = [], finmois = [], profil = {};
 let PROFIL_PATH = "config/profil";
 const ME = () => window.ME || null;
 let db = null, dl = null, loaded = false;
@@ -555,6 +557,7 @@ function setBanner(html){ $("#banner").innerHTML = html ? `<div class="banner">$
   db.collection("missions").onSnapshot(s=>{ missions=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
   db.collection("appros").onSnapshot(s=>{ appros=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
   db.collection("magasin").onSnapshot(s=>{ magasin=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
+  db.collection("finmois").onSnapshot(s=>{ finmois=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
   db.collection("visites").onSnapshot(s=>{ visites=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); if(!s.metadata.fromCache && !vOk){ vOk=true; done(); } renderAll(); }, fail);
   db.doc(PROFIL_PATH).onSnapshot(s=>{ if(s.exists){ profil=JSON.parse(JSON.stringify(s.data())); refreshSig(); renderAll(); } }, ()=>{});
 })();
@@ -564,7 +567,7 @@ var tab="form";
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   tab=b.dataset.tab;
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
-  ["form","visites","missions","magasin","listes","contacts"].forEach(t=>$("#tab-"+t).classList.toggle("hidden",t!==tab));
+  ["form","visites","missions","magasin","fdm","listes","contacts"].forEach(t=>$("#tab-"+t).classList.toggle("hidden",t!==tab));
   renderAll(); window.scrollTo(0,0);
 });
 // keep what's being typed when data refreshes in the background
@@ -618,6 +621,7 @@ function renderAll(){
   if(tab==="visites") renderVisites();
   if(tab==="missions"){ preserve("#tab-missions", renderMissions); const t=document.getElementById("apType"); if(t&&t.onchange) t.onchange(); }
   if(tab==="magasin") preserve("#tab-magasin", renderMagasin);
+  if(tab==="fdm") preserve("#tab-fdm", renderFinMois);
   if(tab==="listes") renderListes();
   if(tab==="contacts") renderContacts();
 }
@@ -684,20 +688,21 @@ $("#profBtn").onclick=async()=>{
   $("#prX").onclick=()=>root.innerHTML="";
   $("#bkExp").onclick=async()=>{ toast("Préparation de la sauvegarde…");
     const photos=[]; for(const o of [...formations,...visites,...missions]) photos.push(...await getPhotos(o.id));
-    const data={app:"phytotop-activites",version:2,exportedAt:new Date().toISOString(),profil,formations,visites,missions,appros,magasin,photos};
+    const data={app:"phytotop-activites",version:2,exportedAt:new Date().toISOString(),profil,formations,visites,missions,appros,magasin,finmois,photos};
     saveFile(`Sauvegarde_PhytoTop_${today()}.json`, JSON.stringify(data)); };
   $("#bkImp").onchange=async e=>{ const file=e.target.files[0]; if(!file) return;
     let data; try{ data=JSON.parse(await file.text()); }catch(err){ return toast("Fichier de sauvegarde illisible"); }
     if(!data||data.app!=="phytotop-activites") return toast("Ce n'est pas une sauvegarde PhytoTop");
     const nf2=(data.formations||[]).length, nv2=(data.visites||[]).length, np2=(data.photos||[]).length, nm2=(data.missions||[]).length, na2=(data.appros||[]).length+(data.magasin||[]).length;
     root.innerHTML="";
-    if(!await askConfirm(`Importer ${nf2} formation(s), ${nv2} visite(s), ${nm2} mission(s), ${na2} demande(s) d'approvisionnement et ${np2} photo(s) ? Les éléments déjà présents avec le même identifiant seront remplacés.`,"Importer")) return;
+    if(!await askConfirm(`Importer ${nf2} formation(s), ${nv2} visite(s), ${nm2} mission(s), ${na2} demande(s) d'approvisionnement, ${(data.finmois||[]).length} mois de caisse et ${np2} photo(s) ? Les éléments déjà présents avec le même identifiant seront remplacés.`,"Importer")) return;
     if(data.profil && Object.keys(data.profil).length) saveProfil(data.profil);
     for(const f of (data.formations||[])) if(f&&f.id) saveF(f);
     for(const v of (data.visites||[])) if(v&&v.id) saveV(v);
     for(const m of (data.missions||[])) if(m&&m.id) saveM(m);
     for(const a of (data.appros||[])) if(a&&a.id) saveA(a);
     for(const a of (data.magasin||[])) if(a&&a.id) saveMag(a);
+    for(const d of (data.finmois||[])) if(d&&d.id) saveFdm(d);
     for(const ph of (data.photos||[])){ if(!ph||!ph.id||!ph.parent) continue; const {id,...b}=ph; try{ if(db) await phCol(ph.parent).doc(id).set(b); else memPhotos.push(ph); }catch(e){ console.error(e); } }
     toast("Sauvegarde importée ✓"); };
   $("#prOk").onclick=()=>{ saveProfil({nom:val("prNom"),fonction:val("prFonc"),contact:val("prTel"),zone:val("prZone"),dg:val("prDG"),carte:val("prCarte"),footer:document.getElementById("prFoot").value.trim(),signature:exportSig()}); root.innerHTML=""; toast("Profil enregistré"); };
@@ -1556,6 +1561,213 @@ async function exportMissionsXls(list){
   w2["!cols"]=[{wch:22},{wch:34},{wch:11},{wch:11},{wch:6},{wch:11},{wch:15},{wch:15},{wch:13}]; w3["!cols"]=[{wch:22},{wch:8},{wch:11},{wch:15},{wch:16},{wch:40}];
   XLSX.utils.book_append_sheet(wb,w1,"Dépenses"); XLSX.utils.book_append_sheet(wb,w2,"Missions"); XLSX.utils.book_append_sheet(wb,w3,"Approvisionnements");
   saveFile(`Depenses_missions_${mMonth||"toutes"}.xlsx`,XLSX.write(wb,{bookType:"xlsx",type:"array"}));
+}
+
+// ================= FIN DE MOIS : état de caisse et ratio de gestion =================
+const MOIS_FR=["JANVIER","FEVRIER","MARS","AVRIL","MAI","JUIN","JUILLET","AOUT","SEPTEMBRE","OCTOBRE","NOVEMBRE","DECEMBRE"];
+const moisLabel = m => { const [y,mm]=String(m||"").split("-").map(Number); return y&&mm ? MOIS_FR[mm-1]+" "+y : ""; };
+const fdmFin = m => { const [y,mm]=m.split("-").map(Number); return m+"-"+String(new Date(y,mm,0).getDate()).padStart(2,"0"); }; // dernier jour du mois (28, 29, 30 ou 31)
+const prevMois = m => { const [y,mm]=m.split("-").map(Number); return mm===1 ? (y-1)+"-12" : y+"-"+String(mm-1).padStart(2,"0"); };
+const FDM_SECS=[
+  {k:"carb",t:"⛽ Carburant payé en caisse",f:[["date","Date","date"],["type","Carburant","text"],["lieu","Lieu","text"],["prix","Prix du litre (FCFA)","num"],["montant","Montant (FCFA)","num"]]},
+  {k:"shell",t:"💳 Carte Shell + Total",f:[["date","Date","date"],["lib","Désignation","text"],["montant","Montant (FCFA)","num"]]},
+  {k:"veh",t:"🔧 Entretien du véhicule",f:[["date","Date","date"],["lib","Désignation","text"],["qte","Quantité","num"],["montant","Montant (FCFA)","num"]]},
+  {k:"div",t:"🧾 Dépenses diverses",f:[["date","Date","date"],["lib","Désignation (lieu)","text"],["qte","Quantité","num"],["montant","Montant (FCFA)","num"]]},
+  {k:"rec",t:"💵 Recouvrements en espèces",f:[["date","Date","date"],["lib","Client / désignation","text"],["recouvre","Montant recouvré (FCFA)","num"],["verse","Montant versé (FCFA)","num"]]},
+  {k:"banq",t:"🏦 Versements banque des clients",f:[["date","Date","date"],["lib","Client","text"],["montant","Montant (FCFA)","num"]]},
+  {k:"chq",t:"📝 Chèques encaissés par PhytoTop",f:[["date","Date","date"],["lib","Désignation","text"],["montant","Montant (FCFA)","num"]]}
+];
+let fdmMonth=today().slice(0,7), fdmOpen=null, fdmEdit=null;
+function saveFdm(d){ if(!d.createdBy && ME()) d={...d,createdBy:ME().uid}; const i=finmois.findIndex(x=>x.id===d.id); if(i>=0) finmois[i]=d; else finmois.push(d); renderAll();
+  if(db) enqueue("fdm_"+d.id, ()=>db.collection("finmois").doc(d.id).set(clean(d))); }
+const fdmDoc = m => finmois.find(x=>x.id===m) || {id:m,mois:m,carb:[],shell:[],veh:[],div:[],rec:[],banq:[],chq:[],soldeDebut:"",soldeManuel:""};
+const fdmLib = (k,d) => k==="carb" ? [d.type||"Gasoil",d.lieu].filter(Boolean).join(" - ") : (d.lib||"");
+const fdmVerse = d => String(d.verse??"").trim()==="" ? num(d.recouvre) : num(d.verse); // vide = tout ce qui est recouvré est versé
+function fdmTot(doc){
+  const s=(k,f)=>(doc[k]||[]).reduce((t,d)=>t+num(d[f]),0);
+  const T={carb:s("carb","montant"),shell:s("shell","montant"),veh:s("veh","montant"),div:s("div","montant"),rec:s("rec","recouvre"),verse:(doc.rec||[]).reduce((t,d)=>t+fdmVerse(d),0),banq:s("banq","montant"),chq:s("chq","montant")};
+  T.D=T.carb+T.veh+T.div; T.G=T.shell+T.D; T.V=T.rec-T.verse; T.B=T.banq+T.chq; T.TR=T.rec+T.B; T.ratio=T.TR?T.G*100/T.TR:null;
+  return T;
+}
+const hasVal = v => v!=null && String(v).trim()!=="";
+// solde de caisse : saisi au début du mois, ou repris de la fin du mois précédent -> fin = début + (recouvré - versé) - dépenses caisse
+function fdmSolde(m, depth=0){
+  const doc=finmois.find(x=>x.id===m), T=fdmTot(doc||{});
+  let debut=null, auto=false;
+  if(doc && hasVal(doc.soldeDebut)) debut=num(doc.soldeDebut);
+  else if(depth<36 && finmois.some(x=>x.id<m)){ const p=fdmSolde(prevMois(m),depth+1).fin; if(p!=null){ debut=p; auto=true; } }
+  if(debut!=null) return {debut,auto,fin:debut+T.V-T.D,calc:true};
+  return {debut:null,auto:false,fin:doc&&hasVal(doc.soldeManuel)?num(doc.soldeManuel):null,calc:false};
+}
+const ratioTxt = r => r==null ? "—" : r<1 ? "Très bonne gestion" : r<=2 ? "Gestion bonne" : "Gestion faible";
+const lastPrix = () => { const L=finmois.flatMap(x=>x.carb||[]).filter(d=>num(d.prix)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))); return L.length?num(L[0].prix):725; };
+
+function renderFinMois(){
+  const S=$("#tab-fdm"), doc=fdmDoc(fdmMonth), T=fdmTot(doc), so=fdmSolde(fdmMonth);
+  const col = T.ratio==null ? "var(--g2)" : T.ratio<1 ? "#2e7d32" : T.ratio<=2 ? "#9a6700" : "#c62828";
+  S.innerHTML=`<div class="head"><h2>Fin de mois · caisse et ratio</h2></div>
+  <div class="card"><label>Mois</label><input type="month" id="fdmMonth" value="${esc(fdmMonth)}">
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><b>${money(T.G)}</b><span>dépenses du mois (G)</span></div>
+      <div class="stat"><b>${money(T.TR)}</b><span>total recouvré (TR)</span></div>
+      <div class="stat"><b style="color:${col}">${T.ratio==null?"—":T.ratio.toFixed(2).replace(".",",")+" %"}</b><span>ratio · ${ratioTxt(T.ratio)}</span></div>
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="fdmXls">⬇ Fichier de fin de mois (Excel)</button></div>
+  </div>
+  <div class="card">
+    <div class="head" style="margin-bottom:6px"><h2>💰 État de caisse</h2></div>
+    <div class="row">
+      <div><label>Solde de caisse au début du mois</label><input id="fdmDeb" inputmode="numeric" value="${esc(doc.soldeDebut||"")}" placeholder="${so.auto?"Report auto : "+amt(so.debut):"Facultatif"}"></div>
+      ${so.calc?`<div><label>Solde de caisse en fin de mois</label><div class="stat" style="padding:8px 12px"><b style="font-size:19px">${money(so.fin)}</b></div></div>`
+        :`<div><label>Solde de caisse du mois (à la main)</label><input id="fdmMan" inputmode="numeric" value="${esc(doc.soldeManuel||"")}" placeholder="Vide = à écrire sur la feuille"></div>`}
+    </div>
+    <p class="muted" style="margin:8px 0 0">${so.calc?`Calculé : ${so.auto?"report du mois précédent":"solde de début"} ${amt(so.debut)||0} + recouvré non versé ${amt(T.V)||0} − dépenses sur la caisse ${amt(T.D)||0}.`:"Mets le solde de début du mois pour qu'il soit calculé tout seul (il sera repris automatiquement le mois suivant)."}</p>
+  </div>
+  ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
+  $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
+  const setField=(f,v)=>{ const d=fdmDoc(fdmMonth); saveFdm({...d,[f]:v.trim()}); };
+  $("#fdmDeb").onchange=e=>setField("soldeDebut",e.target.value);
+  const man=document.getElementById("fdmMan"); if(man) man.onchange=e=>setField("soldeManuel",e.target.value);
+  $("#fdmXls").onclick=()=>exportFinMois(fdmMonth);
+  S.querySelectorAll("[data-fdmtog]").forEach(b=>b.onclick=()=>{ const k=b.dataset.fdmtog; fdmOpen=fdmOpen===k?null:k; fdmEdit=null; renderFinMois(); if(fdmOpen) setTimeout(()=>{ const c=document.getElementById("fdmSec_"+k); c&&c.scrollIntoView({block:"start"}); },50); });
+  S.querySelectorAll("[data-fdmed]").forEach(b=>b.onclick=()=>{ fdmEdit=b.dataset.fdmed; renderFinMois(); const el=document.getElementById("fdmF_date"); if(el) el.scrollIntoView({block:"center"}); });
+  S.querySelectorAll("[data-fdmdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette ligne ?")) return; const d=fdmDoc(fdmMonth), k=fdmOpen; if(fdmEdit===b.dataset.fdmdel) fdmEdit=null; saveFdm({...d,[k]:(d[k]||[]).filter(x=>x.id!==b.dataset.fdmdel)}); });
+  const cx=document.getElementById("fdmCancel"); if(cx) cx.onclick=()=>{ fdmEdit=null; renderFinMois(); };
+  const pr=document.getElementById("fdmF_prix"), mt=document.getElementById("fdmF_montant"), ql=document.getElementById("fdmQteL");
+  if(pr&&mt&&ql){ const up=()=>{ const p=num(pr.value), m=num(mt.value); ql.textContent=p&&m?`≈ ${(m/p).toFixed(2).replace(".",",")} litres`:""; }; pr.oninput=up; mt.oninput=up; up(); }
+  const add=document.getElementById("fdmAdd"); if(add) add.onclick=()=>{
+    const sec=FDM_SECS.find(s=>s.k===fdmOpen), d=fdmDoc(fdmMonth), L=[...(d[sec.k]||[])], old=fdmEdit?L.find(x=>x.id===fdmEdit):null;
+    const line={id:old?old.id:uid("l")}; for(const [f] of sec.f) line[f]=val("fdmF_"+f);
+    if(!line.date) return toast("Mets la date");
+    if(line.date<fdmMonth+"-01" || line.date>fdmFin(fdmMonth)) return toast(`La date doit être entre le 01/${fdmMonth.slice(5)} et le ${fr(fdmFin(fdmMonth))}`);
+    if(sec.k==="carb"){ if(!num(line.prix)) return toast("Mets le prix du litre"); }
+    else if(!line.lib) return toast("Mets la désignation");
+    if(sec.k==="rec"){ if(!num(line.recouvre)) return toast("Mets le montant recouvré"); }
+    else if(!num(line.montant)) return toast("Mets le montant");
+    if(old) L[L.indexOf(old)]=line; else L.push(line);
+    for(const [f] of sec.f){ const el=document.getElementById("fdmF_"+f); if(el && !["date","type","prix"].includes(f)) el.value=""; }
+    fdmEdit=null; saveFdm({...d,[sec.k]:L}); toast(old?"Ligne modifiée ✓":"Ligne ajoutée ✓");
+    const el=document.getElementById("fdmF_date"); if(el) el.focus();
+  };
+}
+function fdmSection(sec,doc){
+  const L=[...(doc[sec.k]||[])].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+  const tot=sec.k==="rec"?L.reduce((s,d)=>s+num(d.recouvre),0):L.reduce((s,d)=>s+num(d.montant),0), open=fdmOpen===sec.k;
+  const E=open&&fdmEdit?L.find(x=>x.id===fdmEdit):null;
+  const def={date:E?E.date:(today().startsWith(fdmMonth)?today():fdmFin(fdmMonth)),type:"Gasoil",prix:String(lastPrix())};
+  const input=([f,t,ty])=>{ const v=E?(E[f]??""):(def[f]??""), ph=f==="verse"?"Vide = tout versé":"";
+    return `<div><label>${t}</label><input id="fdmF_${f}" ${ty==="date"?`type="date" min="${fdmMonth}-01" max="${fdmFin(fdmMonth)}"`:ty==="num"?'inputmode="decimal"':""} ${f==="type"?'list="carbList2"':""} value="${esc(v)}" placeholder="${ph}"></div>`; };
+  const line=d=>{ const m=sec.k==="rec"?`${amt(d.recouvre)} <span class="muted">/ versé ${amt(fdmVerse(d))||0}</span>`:amt(d.montant);
+    const extra=sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:"");
+    return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap"><button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button></td></tr>`; };
+  return `<div class="card" id="fdmSec_${sec.k}">
+    <div class="head" style="margin-bottom:${open?10:0}px;cursor:pointer" data-fdmtog="${sec.k}"><h2>${sec.t}</h2><span class="muted"><b style="color:var(--g2)">${amt(tot)||0}</b> · ${L.length} ligne(s) ${open?"▲":"▼"}</span></div>
+    ${open?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de la ligne du ${fr(E.date)}</div>`:""}
+      <datalist id="carbList2">${CARBS.map(c=>`<option value="${c}">`).join("")}</datalist>
+      <div class="row">${sec.f.slice(0,2).map(input).join("")}</div>
+      <div class="row mt">${sec.f.slice(2).map(input).join("")}</div>
+      ${sec.k==="carb"?`<div class="muted" id="fdmQteL" style="margin-top:6px"></div>`:""}
+      <div class="actions" style="margin-top:10px"><button class="btn" id="fdmAdd">${E?"✓ Enregistrer la ligne":"+ Ajouter la ligne"}</button>${E?`<button class="btn ghost" id="fdmCancel">Annuler</button>`:""}</div>
+      ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(line).join("")}</tbody></table></div>`:`<div class="muted" style="margin-top:10px">Aucune ligne ce mois-ci.</div>`}`:""}
+  </div>`;
+}
+function loadScript(src){ return new Promise((ok,ko)=>{ if(document.querySelector(`script[src="${src}"]`)) return ok(); const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>ko(new Error("load")); document.head.appendChild(s); }); }
+async function exportFinMois(m){
+  toast("Préparation du fichier…");
+  try{
+    if(!window.ExcelJS) await loadScript("vendor/exceljs.min.js");
+    const tpl=await (await fetch("vendor/modele_fin_de_mois.xlsx")).arrayBuffer();
+    const doc=fdmDoc(m), so=fdmSolde(m), p=profil||{};
+    const map=k=>(doc[k]||[]).map(d=>k==="rec"?{date:d.date,lib:d.lib,recouvre:num(d.recouvre),verse:fdmVerse(d)}:{date:d.date,lib:fdmLib(k,d),prix:num(d.prix),qte:d.qte,montant:num(d.montant)});
+    const data={nom:(p.nom||"").toUpperCase(),moisLabel:moisLabel(m)};
+    for(const s of FDM_SECS) data[s.k]=map(s.k);
+    data.soldeDebut=so.calc?so.debut:null; data.soldeManuel=(!so.calc&&so.fin!=null)?so.fin:null;
+    const r=await buildFinMoisXlsx(window.ExcelJS,tpl,data);
+    const [y,mm]=m.split("-");
+    await saveFile(`Fin_de_mois_${MOIS_FR[+mm-1]}_${y}.xlsx`, new Blob([r.buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  }catch(e){ console.error(e); toast("Impossible de créer le fichier Excel"+(navigator.onLine?"":" (ouvre l'appli une fois avec internet)")); }
+}
+
+// ===== FIN DE MOIS : remplissage du modèle Excel PhytoTop (ExcelJS) =====
+// data = {nom, moisLabel, carb:[{date,lib,prix,montant}], shell:[{date,lib,montant}], veh:[{date,lib,qte,montant}],
+//         div:[{date,lib,qte,montant}], rec:[{date,lib,recouvre,verse}], banq:[{date,lib,montant}], chq:[{date,lib,montant}],
+//         soldeDebut:number|null, soldeManuel:number|null}
+const FDM_SHEETS={
+  carb:{name:"DEPENSES CARBURANT",first:13,last:40,cols:["date","lib","qte","montant"]},
+  shell:{name:"CARTE SHELL",first:10,last:37,cols:["date","lib","montant"]},
+  veh:{name:"DEPENSES VEHICU",first:10,last:32,cols:["date","lib","qte","montant"]},
+  div:{name:"DEPENSES DIVERSES",first:6,last:33,cols:["date","lib","qte","montant"]},
+  rec:{name:"RECAP RECOUV",first:6,last:30,cols:["date","lib","recouvre","verse"]},
+  banq:{name:"VERSEMENT BANQUE CLIENTS",first:10,last:37,cols:["date","lib","montant"]},
+  chq:{name:"CHEQUE PHYTOTOP",first:10,last:37,cols:["date","lib","montant"]}
+};
+async function buildFinMoisXlsx(ExcelJS, tplBuffer, data){
+  const wb=new ExcelJS.Workbook(); await wb.xlsx.load(tplBuffer);
+  const N=v=>Number(v)||0, L="ABCDEFGHIJ";
+  const toDate=s=>{ if(!s) return null; const [y,m,d]=String(s).split("-").map(Number); return (y&&m&&d)?new Date(Date.UTC(y,m-1,d)):null; };
+  const F=(cell,formula,result)=>{ cell.value={formula,result}; };
+  const tot={}; // ligne du TOTAL de chaque feuille
+  for(const k in FDM_SHEETS){
+    const S=FDM_SHEETS[k], ws=wb.getWorksheet(S.name), rows=[...(data[k]||[])].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+    let last=S.last; const cap=last-S.first+1;
+    if(rows.length>cap){ // plus de lignes que dans le modèle : on agrandit le tableau
+      const add=rows.length-cap, merges=Object.keys(ws._merges||{}).map(k2=>ws._merges[k2].range||ws._merges[k2]);
+      const below=[]; for(const m of merges){ const r=typeof m==="string"?m:m.range; const [a,b]=r.split(":"); const ra=+a.replace(/\D/g,""), rb=+b.replace(/\D/g,""); if(ra>last){ below.push([a.replace(/\d/g,""),ra,b.replace(/\d/g,""),rb]); ws.unMergeCells(r); } }
+      const tpl=ws.getRow(last), h=tpl.height;
+      ws.spliceRows(last, 0, ...Array.from({length:add},()=>[]));
+      for(let i=0;i<add;i++){ const r=ws.getRow(last+i); if(h) r.height=h; for(let c=1;c<=S.cols.length;c++){ r.getCell(c).style=JSON.parse(JSON.stringify(ws.getRow(last+add).getCell(c).style||{})); r.getCell(c).border={top:{style:"thin"},bottom:{style:"thin"},left:{style:c===1?"medium":"thin"},right:{style:c===S.cols.length?"medium":"thin"}}; } }
+      last+=add;
+      for(const [ca,ra,cb,rb] of below) ws.mergeCells(`${ca}${ra+add}:${cb}${rb+add}`);
+      const pa=ws.pageSetup&&ws.pageSetup.printArea; if(pa) ws.pageSetup.printArea=pa.replace(/(\$?[A-Z]+\$?)(\d+)$/,(m0,c0,r0)=>c0+(+r0+add));
+    }
+    for(let r=S.first;r<=last;r++){ const row=ws.getRow(r); for(let c=1;c<=S.cols.length;c++) row.getCell(c).value=null; }
+    rows.forEach((d,i)=>{ const row=ws.getRow(S.first+i);
+      S.cols.forEach((col,c)=>{ const cell=row.getCell(c+1);
+        if(col==="date"){ const dt=toDate(d.date); cell.value=dt; cell.numFmt="dd/mm/yyyy"; }
+        else if(col==="lib") cell.value=d.lib||"";
+        else if(col==="qte" && k==="carb"){ const p=N(d.prix); if(p){ F(cell,`D${S.first+i}/${p}`,N(d.montant)/p); cell.numFmt="#,##0.00"; } else cell.value=null; }
+        else if(col==="qte"){ cell.value=d.qte===""||d.qte==null?null:(isNaN(Number(d.qte))?String(d.qte):Number(d.qte)); }
+        else { cell.value=N(d[col]); cell.numFmt="#,##0"; }
+      }); });
+    tot[k]=last+1;
+  }
+  const sum=(k,f)=>(data[k]||[]).reduce((s,d)=>s+N(d[f]),0);
+  const T={carb:sum("carb","montant"),shell:sum("shell","montant"),veh:sum("veh","montant"),div:sum("div","montant"),rec:sum("rec","recouvre"),verse:sum("rec","verse"),banq:sum("banq","montant"),chq:sum("chq","montant")};
+  const qCarb=(data.carb||[]).reduce((s,d)=>s+(N(d.prix)?N(d.montant)/N(d.prix):0),0);
+  const W=n=>wb.getWorksheet(FDM_SHEETS[n].name), t=tot;
+  // totaux des feuilles
+  { const ws=W("carb"), f=FDM_SHEETS.carb.first; F(ws.getCell(`C${t.carb}`),`SUM(C${f}:C${t.carb-1})`,qCarb); F(ws.getCell(`D${t.carb}`),`SUM(D${f}:D${t.carb-1})`,T.carb); F(ws.getCell("D8"),`D${t.carb}`,T.carb); }
+  { const ws=W("shell"), f=FDM_SHEETS.shell.first; F(ws.getCell(`C${t.shell}`),`SUM(C${f}:C${t.shell-1})`,T.shell); F(ws.getCell("C8"),`C${t.shell}`,T.shell); }
+  { const ws=W("veh"), f=FDM_SHEETS.veh.first; F(ws.getCell(`C${t.veh}`),`SUM(C${f}:C${t.veh-1})`,sum("veh","qte")); F(ws.getCell(`D${t.veh}`),`SUM(D${f}:D${t.veh-1})`,T.veh); }
+  { const ws=W("div"), f=FDM_SHEETS.div.first; F(ws.getCell(`C${t.div}`),`SUM(C${f}:C${t.div-1})`,sum("div","qte")); F(ws.getCell(`D${t.div}`),`SUM(D${f}:D${t.div-1})`,T.div); F(ws.getCell("D2"),`D${t.div}`,T.div); }
+  { const ws=W("rec"), f=FDM_SHEETS.rec.first; F(ws.getCell(`C${t.rec}`),`SUM(C${f}:C${t.rec-1})`,T.rec); F(ws.getCell(`D${t.rec}`),`SUM(D${f}:D${t.rec-1})`,T.verse); F(ws.getCell("D2"),`D${t.rec}`,T.verse); F(ws.getCell(`D${t.rec+3}`),`C${t.rec}-D${t.rec}`,T.rec-T.verse); }
+  { const ws=W("banq"), f=FDM_SHEETS.banq.first; F(ws.getCell(`C${t.banq}`),`SUM(C${f}:C${t.banq-1})`,T.banq); F(ws.getCell("C6"),`C${t.banq}`,T.banq); }
+  { const ws=W("chq"), f=FDM_SHEETS.chq.first; F(ws.getCell(`C${t.chq}`),`SUM(C${f}:C${t.chq-1})`,T.chq); }
+  // feuille RATIO GESTION
+  const R=wb.getWorksheet("RATIO GESTION"), q=n=>`'${FDM_SHEETS[n].name}'!`;
+  const D=T.carb+T.veh+T.div, G=T.shell+D, V=T.rec-T.verse, B=T.banq+T.chq, TR=T.rec+B, ratio=TR?G*100/TR:0;
+  R.getCell("B4").value="Nom et Prénoms : "+(data.nom||"");
+  R.getCell("I4").value="Mois : "+(data.moisLabel||"");
+  for(const n of Object.keys(FDM_SHEETS)) W(n).getCell(n==="div"||n==="rec"?"C3":"C7").value={formula:"'RATIO GESTION'!I4",result:"Mois : "+(data.moisLabel||"")};
+  for(const [n,c] of [["div","A3"],["rec","A3"],["veh","A7"],["carb","A7"],["shell","A7"],["chq","A7"],["banq","A7"]]) W(n).getCell(c).value="Nom et Prénoms : "+(data.nom||"");
+  F(R.getCell("H10"),`${q("carb")}D${t.carb}`,T.carb); F(R.getCell("I10"),`${q("shell")}C${t.shell}`,T.shell); F(R.getCell("G10"),"I10+H10",T.carb+T.shell);
+  F(R.getCell("H11"),`${q("veh")}D${t.veh}`,T.veh); F(R.getCell("H12"),`${q("div")}D${t.div}`,T.div);
+  F(R.getCell("H13"),"H10+H11+H12",D); F(R.getCell("H16"),"I10+H13",G);
+  F(R.getCell("H20"),`${q("rec")}C${t.rec}`,T.rec); F(R.getCell("H21"),`${q("rec")}D${t.rec}`,T.verse); F(R.getCell("H22"),"H20-H21",V);
+  F(R.getCell("H32"),`${q("banq")}C${t.banq}`,T.banq); F(R.getCell("H33"),`${q("chq")}C${t.chq}`,T.chq); F(R.getCell("H34"),"SUM(H32:H33)",B);
+  F(R.getCell("H37"),"H20+H34",TR); F(R.getCell("H40"),"IF(H37=0,0,H16*100/H37)",ratio);
+  F(R.getCell("I40"),'IF(H37=0,"",IF(H40<1,"TRES BONNE GESTION",IF(H40<=2,"GESTION BONNE","GESTION FAIBLE")))',TR?(ratio<1?"TRES BONNE GESTION":ratio<=2?"GESTION BONNE":"GESTION FAIBLE"):"");
+  // état de caisse
+  const h26=R.getCell("H26"); h26.numFmt="#,##0";
+  if(data.soldeDebut!=null){
+    R.getCell("B26").value="SOLDE DE CAISSE EN DEBUT DE MOIS (S0)"; h26.value=N(data.soldeDebut);
+    const r26=R.getRow(26), r27=R.getRow(27); r27.height=r26.height;
+    for(let c=1;c<=9;c++) r27.getCell(c).style=JSON.parse(JSON.stringify(r26.getCell(c).style||{}));
+    R.getCell("B27").value="SOLDE DE LA CAISSE DU MOIS (S0 + V - D)"; F(R.getCell("H27"),"H26+H22-H13",N(data.soldeDebut)+V-D); R.getCell("H27").numFmt="#,##0";
+  } else h26.value=data.soldeManuel!=null?N(data.soldeManuel):null;
+  R.getCell("I45").value=data.nom||""; R.getCell("I45").font={...(R.getCell("C45").font||{})}; R.getCell("I45").alignment={horizontal:"left"};
+  wb.calcProperties={...(wb.calcProperties||{}),fullCalcOnLoad:true};
+  return {buffer:await wb.xlsx.writeBuffer(), totaux:{...T,D,G,V,B,TR,ratio}};
 }
 
 // ================= LISTES =================
