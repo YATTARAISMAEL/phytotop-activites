@@ -1926,7 +1926,7 @@ async function exportBilanPdf(y){
 }
 
 // ================= ENVOI D'IMAGES / VIDÉOS AUX PARTICIPANTS =================
-let sendMsg="", sendSel=new Set(), sendFiles=[], sendDone=new Set(), sendOpen=false, sendLoc="";
+let sendMsg="", sendSel=new Set(), sendFiles=[], sendDone=new Set(), sendOff=new Set(), sendOpen=false, sendLoc="";
 const waNum = t => { let d=digits(t); if(d.startsWith("00")) d=d.slice(2); if(d.length===10||d.length===8) d="225"+d; return d; };
 function sendContacts(){
   const map=new Map();
@@ -1935,7 +1935,7 @@ function sendContacts(){
 }
 function renderSendCard(){
   const C=document.getElementById("cSend"); if(!C) return;
-  const locs=localites(), fl=sorted(formations).filter(f=>!sendLoc||f.localite===sendLoc), list=sendContacts();
+  const locs=localites(), fl=sorted(formations).filter(f=>!sendLoc||f.localite===sendLoc), list=sendContacts(), pick=list.filter(c=>!sendOff.has(c.tel)), next=pick.find(c=>!sendDone.has(c.tel));
   C.innerHTML=`<div class="head" style="margin-bottom:${sendOpen?10:0}px;cursor:pointer" id="sdTog"><h2>📣 Envoyer des images / vidéos</h2><span class="muted">${sendOpen?"▲":"▼"}</span></div>
   ${sendOpen?`<p class="muted" style="margin:0 0 10px">Choisis des formations : leurs participants recevront tes photos de produits, vidéos, affiches…</p>
     <div class="row"><div><label>Localité</label><select id="sdLoc"><option value="">Toutes</option>${locs.map(l=>`<option ${l===sendLoc?"selected":""}>${esc(l)}</option>`).join("")}</select></div>
@@ -1945,9 +1945,15 @@ function renderSendCard(){
     <div class="mt"><label>Images / vidéos du téléphone</label><input type="file" id="sdFiles" accept="image/*,video/*" multiple>
       ${sendFiles.length?`<div class="muted" style="margin-top:4px">${sendFiles.map(f=>esc(f.name)).join(" · ")}</div>`:""}</div>
     <div class="mt"><label>Message</label><textarea id="sdMsg" placeholder="ex. Bonjour, PhytoTop vous présente ce produit…">${esc(sendMsg)}</textarea></div>
-    <div class="actions" style="margin-top:10px"><button class="btn" id="sdShare">📤 Partager les fichiers</button><button class="btn sec" id="sdVcf">📇 Contacts pour le téléphone (.vcf)</button></div>
-    <p class="muted" style="margin:8px 0 0">Pour envoyer à tout le monde d'un coup : enregistre les contacts (.vcf), crée une <b>liste de diffusion WhatsApp</b> avec eux, puis partage les fichiers vers cette liste. Sinon, envoie un par un ci-dessous.</p>
-    ${list.length?`<div class="scroll" style="margin-top:10px"><table><tbody>${list.map((c,i)=>`<tr><td>${esc(c.nom)}<div class="muted">${esc(c.tel)} · ${esc(c.loc)}</div></td><td style="white-space:nowrap;text-align:right"><button class="btn ${sendDone.has(c.tel)?"ghost":""} sm" data-sdwa="${i}">${sendDone.has(c.tel)?"✓ Ouvert":"💬 WhatsApp"}</button></td></tr>`).join("")}</tbody></table></div>`:""}`:""}`;
+    ${list.length?`<div class="head" style="margin:14px 0 6px"><h2>Destinataires : ${pick.length} / ${list.length}</h2><button class="btn ghost sm" id="sdPickAll">${pick.length===list.length?"Tout décocher":"Tout cocher"}</button></div>
+    <div style="max-height:260px;overflow:auto;border:1px solid var(--bd);border-radius:9px;padding:2px 8px">${list.map((c,i)=>`<label class="chk" style="padding:7px 0;border-bottom:1px solid var(--bd);justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-sdp="${esc(c.tel)}" ${sendOff.has(c.tel)?"":"checked"}> <span>${esc(c.nom)}<div class="muted">${esc(c.tel)} · ${esc(c.loc)}</div></span></span>${sendDone.has(c.tel)?`<span class="pill">✓ envoyé</span>`:""}</label>`).join("")}</div>
+    <div class="actions" style="margin-top:10px">
+      <button class="btn" id="sdShare">📤 Partager les fichiers</button>
+      <button class="btn" id="sdNext">${next?`💬 WhatsApp : ${esc(next.nom)} (${pick.indexOf(next)+1}/${pick.length})`:pick.length?"✓ Tous ouverts — recommencer":"💬 WhatsApp"}</button>
+      <button class="btn sec" id="sdSms">✉️ SMS groupé (${pick.length})</button>
+      <button class="btn sec" id="sdVcf">📇 Enregistrer ces contacts (.vcf)</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0"><b>Partager les fichiers</b> : WhatsApp s'ouvre et tu coches plusieurs personnes d'un coup (elles doivent être dans ton répertoire : utilise d'abord « Enregistrer ces contacts »). <b>WhatsApp</b> : ouvre les personnes cochées l'une après l'autre avec ton message, tu reviens et tu appuies pour la suivante. <b>SMS groupé</b> : un seul SMS à toutes les personnes cochées (texte seulement).</p>`:`<div class="muted" style="margin-top:10px">Coche des formations pour voir leurs participants.</div>`}`:""}`;
   document.getElementById("sdTog").onclick=()=>{ sendOpen=!sendOpen; renderSendCard(); };
   if(!sendOpen) return;
   $("#sdMsg").oninput=e=>{ sendMsg=e.target.value; };
@@ -1955,16 +1961,23 @@ function renderSendCard(){
   $("#sdAll").onclick=()=>{ const all=fl.every(f=>sendSel.has(f.id)); fl.forEach(f=>all?sendSel.delete(f.id):sendSel.add(f.id)); renderSendCard(); };
   C.querySelectorAll("[data-sdf]").forEach(c=>c.onchange=()=>{ c.checked?sendSel.add(c.dataset.sdf):sendSel.delete(c.dataset.sdf); renderSendCard(); });
   $("#sdFiles").onchange=e=>{ sendFiles=[...e.target.files]; renderSendCard(); };
-  $("#sdShare").onclick=async()=>{ const text=$("#sdMsg").value.trim();
+  const sh=document.getElementById("sdShare"); if(sh) sh.onclick=async()=>{ const text=$("#sdMsg").value.trim();
     if(!sendFiles.length && !text) return toast("Choisis des images / vidéos ou écris un message");
     const data={text}; if(sendFiles.length) data.files=sendFiles;
     if(!navigator.share || (data.files && !(navigator.canShare && navigator.canShare({files:sendFiles})))) return toast("Le partage de fichiers n'est pas possible sur cet appareil");
     try{ await navigator.share(data); }catch(e){ if(e&&e.name!=="AbortError") toast("Partage impossible (fichiers trop lourds ?)"); } };
-  $("#sdVcf").onclick=()=>{ if(!list.length) return toast("Coche au moins une formation avec des numéros");
-    const vc=list.map(c=>["BEGIN:VCARD","VERSION:3.0",`FN:${c.nom} (${c.loc})`,`N:${c.nom};;;;`,`TEL;TYPE=CELL:+${waNum(c.tel)}`,"ORG:Contacts PhytoTop","END:VCARD"].join("\r\n")).join("\r\n");
+  const pa=document.getElementById("sdPickAll"); if(!pa) return;
+  pa.onclick=()=>{ if(pick.length===list.length) list.forEach(c=>sendOff.add(c.tel)); else list.forEach(c=>sendOff.delete(c.tel)); renderSendCard(); };
+  C.querySelectorAll("[data-sdp]").forEach(c=>c.onchange=()=>{ c.checked?sendOff.delete(c.dataset.sdp):sendOff.add(c.dataset.sdp); renderSendCard(); });
+  $("#sdNext").onclick=()=>{ if(!pick.length) return toast("Coche au moins une personne");
+    if(!next){ pick.forEach(c=>sendDone.delete(c.tel)); return renderSendCard(); }
+    const t=$("#sdMsg").value.trim(); sendDone.add(next.tel); window.open(`https://wa.me/${waNum(next.tel)}${t?"?text="+encodeURIComponent(t):""}`,"_blank"); renderSendCard(); };
+  $("#sdSms").onclick=()=>{ if(!pick.length) return toast("Coche au moins une personne"); const t=$("#sdMsg").value.trim();
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent), nums=pick.map(c=>"+"+waNum(c.tel)).join(",");
+    location.href=ios?`sms:/open?addresses=${nums}${t?"&body="+encodeURIComponent(t):""}`:`sms:${nums}${t?"?body="+encodeURIComponent(t):""}`; };
+  $("#sdVcf").onclick=()=>{ if(!pick.length) return toast("Coche au moins une personne");
+    const vc=pick.map(c=>["BEGIN:VCARD","VERSION:3.0",`FN:${c.nom} (${c.loc})`,`N:${c.nom};;;;`,`TEL;TYPE=CELL:+${waNum(c.tel)}`,"ORG:Contacts PhytoTop","END:VCARD"].join("\r\n")).join("\r\n");
     saveFile(`Contacts_PhytoTop_${today()}.vcf`,new Blob([vc],{type:"text/vcard"})); };
-  C.querySelectorAll("[data-sdwa]").forEach(b=>b.onclick=()=>{ const c=list[+b.dataset.sdwa], t=$("#sdMsg").value.trim();
-    sendDone.add(c.tel); window.open(`https://wa.me/${waNum(c.tel)}${t?"?text="+encodeURIComponent(t):""}`,"_blank"); renderSendCard(); });
 }
 
 // ================= LISTES =================
