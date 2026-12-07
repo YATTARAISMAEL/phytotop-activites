@@ -1233,7 +1233,7 @@ function approCard(){
     <div class="mt"><label>Motif *</label><textarea id="apMotif" placeholder="ex. Frais de fonctionnement de la zone de Gagnoa pour décembre">${esc(E&&E.motif||"")}</textarea></div>
     <div id="apLet" class="muted mt"></div>
     <div class="actions" style="margin-top:10px"><button class="btn" id="apAdd">${E?"✓ Enregistrer les modifications et voir le PDF":"✓ Créer et voir le PDF"}</button></div>`:""}
-    ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(a=>`<tr><td>${fr(a.date)}</td><td><b>${esc(a.type)}</b>${a.depot?` <span class="muted">· Dépôt ${esc(a.depot)}</span>`:""}<div class="muted">${esc((a.motif||"").slice(0,70))}</div></td><td style="text-align:right;white-space:nowrap">${money(a.montant)}</td>
+    ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(a=>`<tr><td>${fr(a.date)}</td><td><b>${esc(a.type)}</b> ${apPill(a)}${a.depot?` <span class="muted">· Dépôt ${esc(a.depot)}</span>`:""}<div class="muted">${esc((a.motif||"").slice(0,70))}</div></td><td style="text-align:right;white-space:nowrap">${money(a.montant)}</td>
       <td style="white-space:nowrap"><button class="btn sm" data-appdf="${esc(a.id)}">📤</button> <button class="btn ghost sm" data-apedit="${esc(a.id)}" title="Modifier">✏</button> <button class="btn ghost sm" data-apdel="${esc(a.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:(apOpen?"":`<div class="muted">Aucune demande${mMonth?" ce mois-ci":""}. Touche « + Nouvelle demande » pour une demande de caisse ou de carte.</div>`)}
   </div>`;
 }
@@ -1368,7 +1368,7 @@ function renderMissionDetail(){
     <div class="mt"><label>Numéro de dépôt</label><input id="aDepot"></div>
     <div class="mt"><label>Motif</label><textarea id="aMotif" placeholder="ex. Carburant pour la mission de formation à Sinfra">${esc("")}</textarea></div>
     <div class="actions" style="margin-top:10px"><button class="btn" id="aAdd">+ Créer la demande</button><button class="btn ghost" id="aCancel" style="display:none">Annuler</button></div>
-    ${appros.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${appros.map(a=>`<tr><td>${fr(a.date)}</td><td>${esc(a.type)}<div class="muted">${esc((a.motif||"").slice(0,60))}</div></td><td style="text-align:right;white-space:nowrap">${money(a.montant)}</td>
+    ${appros.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${appros.map(a=>`<tr><td>${fr(a.date)}</td><td>${esc(a.type)} ${apPill(a)}<div class="muted">${esc((a.motif||"").slice(0,60))}</div></td><td style="text-align:right;white-space:nowrap">${money(a.montant)}</td>
       <td style="width:46px"><button class="btn sm" data-apdf="${esc(a.id)}" title="Envoyer la demande">📤</button></td><td style="width:40px"><button class="btn ghost sm" data-aedit="${esc(a.id)}" title="Modifier">✏</button></td><td style="width:24px"><button class="x" data-aid="${esc(a.id)}">×</button></td></tr>`).join("")}</tbody></table></div>`:""}
   </div>
   <div class="card"><div class="head"><h2>Rapport</h2></div><div class="kv">
@@ -1644,19 +1644,21 @@ const fdmDoc = m => finmois.find(x=>x.id===m) || {id:m,mois:m,carb:[],shell:[],v
 const fdmLib = (k,d) => k==="carb" ? [d.type||"Gasoil",d.lieu].filter(Boolean).join(" - ") : (d.lib||"");
 const fdmVerse = d => String(d.verse??"").trim()==="" ? num(d.recouvre) : num(d.verse); // vide = tout ce qui est recouvré est versé
 function fdmTot(doc){
+  doc=fdmWith(doc);
   const s=(k,f)=>(doc[k]||[]).reduce((t,d)=>t+num(d[f]),0);
   const T={carb:s("carb","montant"),shell:s("shell","montant"),veh:s("veh","montant"),div:s("div","montant"),rec:s("rec","recouvre"),verse:(doc.rec||[]).reduce((t,d)=>t+fdmVerse(d),0),banq:s("banq","montant"),chq:s("chq","montant")};
   T.D=T.carb+T.veh+T.div; T.G=T.shell+T.D; T.V=T.rec-T.verse; T.B=T.banq+T.chq; T.TR=T.rec+T.B; T.ratio=T.TR?T.G*100/T.TR:null;
+  T.AP=doc.id?apRecusMois(doc.id,"Caisse"):0;
   return T;
 }
 const hasVal = v => v!=null && String(v).trim()!=="";
 // solde de caisse : saisi au début du mois, ou repris de la fin du mois précédent -> fin = début + (recouvré - versé) - dépenses caisse
 function fdmSolde(m, depth=0){
-  const doc=finmois.find(x=>x.id===m), T=fdmTot(doc||{});
+  const doc=finmois.find(x=>x.id===m), T=fdmTot(doc||{id:m});
   let debut=null, auto=false;
   if(doc && hasVal(doc.soldeDebut)) debut=num(doc.soldeDebut);
   else if(depth<36 && finmois.some(x=>x.id<m)){ const p=fdmSolde(prevMois(m),depth+1).fin; if(p!=null){ debut=p; auto=true; } }
-  if(debut!=null) return {debut,auto,fin:debut+T.V-T.D,calc:true};
+  if(debut!=null) return {debut,auto,fin:debut+T.AP+T.V-T.D,calc:true};
   return {debut:null,auto:false,fin:doc&&hasVal(doc.soldeManuel)?num(doc.soldeManuel):null,calc:false};
 }
 const ratioTxt = r => r==null ? "—" : r<1 ? "Très bonne gestion" : r<=2 ? "Gestion bonne" : "Gestion faible";
@@ -1673,7 +1675,7 @@ function renderFinMois(){
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn" id="fdmPdf">📤 Fin de mois (PDF)</button><button class="btn sec" id="fdmXls">⬇ Excel</button></div>
   </div>
-  ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
+  ${FDM_SECS.map(sec=>fdmSection(sec,fdmWith(doc))).join("")}`;
   // ----- suivi de caisse -----
   const yr=fdmMonth.slice(0,4), hist=Array.from({length:12},(_,i)=>`${yr}-${String(i+1).padStart(2,"0")}`).filter(m=>m<=fdmMonth).map(m=>{ const t=fdmTot(fdmDoc(m)), x=fdmSolde(m); return {m,t,x,has:finmois.some(d=>d.id===m)}; }).filter(r=>r.has||r.x.debut!=null);
   const vCaisse=`<div class="card"><div class="head"><h2>💰 Suivi de la caisse · ${esc(moisLabel(fdmMonth).toLowerCase())}</h2></div>
@@ -1686,7 +1688,7 @@ function renderFinMois(){
     <div class="scroll mt"><table><tbody>
       <tr><td>Total recouvré en espèces (A)</td><td style="text-align:right">${fmtN(T.rec)}</td></tr>
       <tr><td>Total versé en espèces</td><td style="text-align:right">${fmtN(T.verse)}</td></tr>
-      <tr style="font-weight:700"><td>Solde après versement (V)</td><td style="text-align:right">${fmtN(T.V)}</td></tr></tbody></table></div>
+      <tr style="font-weight:700"><td>Solde après versement (V)</td><td style="text-align:right">${fmtN(T.V)}</td></tr><tr><td>Approvisionnements de caisse reçus (AP)</td><td style="text-align:right">${fmtN(T.AP)}</td></tr></tbody></table></div>
   </div>
   <div class="card">
     <div class="head" style="margin-bottom:6px"><h2>🧮 État de caisse</h2></div>
@@ -1695,15 +1697,15 @@ function renderFinMois(){
       ${so.calc?`<div><label>Solde de caisse en fin de mois</label><div class="stat" style="padding:8px 12px"><b style="font-size:19px">${money(so.fin)}</b></div></div>`
         :`<div><label>Solde de caisse du mois (à la main)</label><input id="fdmMan" inputmode="numeric" value="${esc(doc.soldeManuel||"")}" placeholder="Vide = à écrire sur la feuille"></div>`}
     </div>
-    <p class="muted" style="margin:8px 0 0">${so.calc?`Calculé : ${so.auto?"report du mois précédent":"solde de début"} ${amt(so.debut)||0} + recouvré non versé ${amt(T.V)||0} − dépenses sur la caisse ${amt(T.D)||0}.`:"Mets le solde de début du mois pour qu'il soit calculé tout seul (il sera repris automatiquement le mois suivant)."}</p>
+    <p class="muted" style="margin:8px 0 0">${so.calc?`Calculé : ${so.auto?"report du mois précédent":"solde de début"} ${amt(so.debut)||0}${T.AP?` + approvisionnements reçus ${amt(T.AP)}`:""} + recouvré non versé ${amt(T.V)||0} − dépenses sur la caisse ${amt(T.D)||0}.`:"Mets le solde de début du mois pour qu'il soit calculé tout seul (il sera repris automatiquement le mois suivant)."}</p>
   </div>
-  ${hist.length?`<div class="card"><div class="head"><h2>📈 Évolution de la caisse en ${yr}</h2></div><div class="scroll"><table style="font-size:13.5px"><thead><tr><th>Mois</th><th style="text-align:right">Début</th><th style="text-align:right">+ Non versé (V)</th><th style="text-align:right">− Dépenses (D)</th><th style="text-align:right">Fin de mois</th></tr></thead><tbody>
-    ${hist.map(r=>`<tr${r.m===fdmMonth?' style="background:#E6F8FB"':""}><td>${esc(moisLabel(r.m).toLowerCase())}</td><td style="text-align:right">${r.x.debut==null?"—":fmtN(r.x.debut)}</td><td style="text-align:right">${fmtN(r.t.V)}</td><td style="text-align:right">${fmtN(r.t.D)}</td><td style="text-align:right;font-weight:700;color:${r.x.fin!=null&&r.x.fin<0?"#c62828":"inherit"}">${r.x.fin==null?"—":fmtN(r.x.fin)}</td></tr>`).join("")}
+  ${hist.length?`<div class="card"><div class="head"><h2>📈 Évolution de la caisse en ${yr}</h2></div><div class="scroll"><table style="font-size:13.5px"><thead><tr><th>Mois</th><th style="text-align:right">Début</th><th style="text-align:right">+ Appro reçu</th><th style="text-align:right">+ Non versé (V)</th><th style="text-align:right">− Dépenses (D)</th><th style="text-align:right">Fin de mois</th></tr></thead><tbody>
+    ${hist.map(r=>`<tr${r.m===fdmMonth?' style="background:#E6F8FB"':""}><td>${esc(moisLabel(r.m).toLowerCase())}</td><td style="text-align:right">${r.x.debut==null?"—":fmtN(r.x.debut)}</td><td style="text-align:right">${r.t.AP?fmtN(r.t.AP):""}</td><td style="text-align:right">${fmtN(r.t.V)}</td><td style="text-align:right">${fmtN(r.t.D)}</td><td style="text-align:right;font-weight:700;color:${r.x.fin!=null&&r.x.fin<0?"#c62828":"inherit"}">${r.x.fin==null?"—":fmtN(r.x.fin)}</td></tr>`).join("")}
   </tbody></table></div></div>`:""}`;
   if(fdmView==="cv") cvOpen=true; if(fdmView==="so") soOpen=true;
   const cvD=cvData(fdmMonth), soT=soLines(fdmMonth).reduce((a,x)=>a+(x.fin||0),0), nSaved=finmois.filter(d=>FDM_SECS.some(x=>(d[x.k]||[]).length)||d.canevas||(d.soldes||[]).length).length;
-  const NAV=[["fdm","📊","Fin de mois",T.ratio==null?"":pct(T.ratio)],["caisse","💰","Suivi de caisse",so.fin==null?"":fmtN(so.fin)],["cv","📋","Caneva",pc(cvD.total)],["so","👥","Solde client",soClients().length?fmtN(soT):""],["saved","📁","Mois saisis",nSaved?String(nSaved):""]];
-  const view = fdmView==="caisse" ? vCaisse : fdmView==="cv" ? canevasCard(fdmMonth) : fdmView==="so" ? soldesCard(fdmMonth) : fdmView==="saved" ? fdmSavedCard() : vFdm;
+  const NAV=[["fdm","📊","Fin de mois",T.ratio==null?"":pct(T.ratio)],["caisse","💰","Suivi de caisse",so.fin==null?"":fmtN(so.fin)],["cv","📋","Caneva",pc(cvD.total)],["so","👥","Solde client",soClients().length?fmtN(soT):""],["ap","📦","Appros",(()=>{ const n=allAppros().filter(a=>apStatut(a)!=="recu").length; return n?n+" en attente":""; })()],["saved","📁","Mois saisis",nSaved?String(nSaved):""]];
+  const view = fdmView==="ap" ? approSuiviCard(fdmMonth) : fdmView==="caisse" ? vCaisse : fdmView==="cv" ? canevasCard(fdmMonth) : fdmView==="so" ? soldesCard(fdmMonth) : fdmView==="saved" ? fdmSavedCard() : vFdm;
   S.innerHTML=`<div class="head"><h2>Fin de mois</h2></div>
   <div class="card" style="padding:10px 14px"><div class="row" style="align-items:center"><div style="flex:0 0 auto"><label style="margin:0">Mois</label></div><div><input type="month" id="fdmMonth" value="${esc(fdmMonth)}"></div></div></div>
   <div class="fdmWrap"><div class="fdmNav">${NAV.map(([k,ic,t,sub])=>`<button data-fdmview="${k}" class="${fdmView===k?"on":""}"><span class="ic">${ic}</span><span class="lb">${t}${sub?`<small>${esc(sub)}</small>`:""}</span></button>`).join("")}</div>
@@ -1711,7 +1713,7 @@ function renderFinMois(){
   S.querySelectorAll("[data-fdmview]").forEach(b=>b.onclick=()=>{ fdmView=b.dataset.fdmview; fdmEdit=null; renderFinMois(); const h=document.querySelector("header"); window.scrollTo({top:0}); });
   { const h=document.querySelector("header"); if(h) document.documentElement.style.setProperty("--hdr",(h.offsetHeight+8)+"px"); }
   $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
-  bindCanevas(fdmMonth); bindSoldes(fdmMonth); bindFdmSaved();
+  bindCanevas(fdmMonth); bindSoldes(fdmMonth); bindFdmSaved(); bindApproSuivi();
   const setField=(f,v)=>{ const d=fdmDoc(fdmMonth); saveFdm({...d,[f]:v.trim()}); };
   const deb=document.getElementById("fdmDeb"); if(deb) deb.onchange=e=>setField("soldeDebut",e.target.value);
   const man=document.getElementById("fdmMan"); if(man) man.onchange=e=>setField("soldeManuel",e.target.value);
@@ -1759,7 +1761,7 @@ function fdmSection(sec,doc){
   const line=d=>{ const m=sec.k==="rec"?`${amt(d.recouvre)} <span class="muted">/ versé ${amt(fdmVerse(d))||0}</span>`:amt(d.montant);
     const sc=["rec","banq","chq"].includes(sec.k)?soClients().find(c=>soMatch(d.lib,c.nom)):null, sf=sc?soFin(fdmMonth,sc):null;
     const extra=(sc&&sf!=null?` · 👥 ${esc(sc.nom)} : solde fin de mois ${fmtN(sf)} F`:"")+(sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:""));
-    return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap"><button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button></td></tr>`; };
+    return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap">${d.mis?`<span class="pill cl" title="Dépense saisie dans la mission : modifie-la dans l'onglet Missions">🚗 mission</span>`:`<button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button>`}</td></tr>`; };
   return `<div class="card" id="fdmSec_${sec.k}">
     <div class="head" style="margin-bottom:${open?10:0}px;cursor:pointer" data-fdmtog="${sec.k}"><h2>${sec.t}</h2><span class="muted"><b style="color:var(--g2)">${amt(tot)||0}</b> · ${L.length} ligne(s) ${open?"▲":"▼"}</span></div>
     ${open?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de la ligne du ${fr(E.date)}</div>`:""}
@@ -1779,11 +1781,11 @@ async function exportFinMois(m){
   try{
     if(!window.ExcelJS) await loadScript("vendor/exceljs.min.js");
     const tpl=await (await fetch("vendor/modele_fin_de_mois.xlsx")).arrayBuffer();
-    const doc=fdmDoc(m), so=fdmSolde(m), p=profil||{};
+    const doc=fdmWith(fdmDoc(m)), so=fdmSolde(m), p=profil||{};
     const map=k=>(doc[k]||[]).map(d=>k==="rec"?{date:d.date,lib:d.lib,recouvre:num(d.recouvre),verse:fdmVerse(d)}:{date:d.date,lib:fdmLib(k,d),prix:num(d.prix),qte:d.qte,montant:num(d.montant)});
     const data={nom:(p.nom||"").toUpperCase(),moisLabel:moisLabel(m)};
     for(const s of FDM_SECS) data[s.k]=map(s.k);
-    data.soldeDebut=so.calc?so.debut:null; data.soldeManuel=(!so.calc&&so.fin!=null)?so.fin:null;
+    data.appro=fdmTot(doc).AP; data.soldeDebut=so.calc?so.debut:null; data.soldeManuel=(!so.calc&&so.fin!=null)?so.fin:null;
     const r=await buildFinMoisXlsx(window.ExcelJS,tpl,data);
     const [y,mm]=m.split("-");
     await saveFile(`Fin_de_mois_${MOIS_FR[+mm-1]}_${y}.xlsx`, new Blob([r.buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
@@ -1865,7 +1867,7 @@ async function buildFinMoisXlsx(ExcelJS, tplBuffer, data){
     R.getCell("B26").value="SOLDE DE CAISSE EN DEBUT DE MOIS (S0)"; h26.value=N(data.soldeDebut);
     const r26=R.getRow(26), r27=R.getRow(27); r27.height=r26.height;
     for(let c=1;c<=9;c++) r27.getCell(c).style=JSON.parse(JSON.stringify(r26.getCell(c).style||{}));
-    R.getCell("B27").value="SOLDE DE LA CAISSE DU MOIS (S0 + V - D)"; F(R.getCell("H27"),"H26+H22-H13",N(data.soldeDebut)+V-D); R.getCell("H27").numFmt="#,##0";
+    const AP=N(data.appro); R.getCell("B27").value=AP?"SOLDE DE LA CAISSE DU MOIS (S0 + APPRO + V - D)":"SOLDE DE LA CAISSE DU MOIS (S0 + V - D)"; F(R.getCell("H27"),AP?`H26+${AP}+H22-H13`:"H26+H22-H13",N(data.soldeDebut)+AP+V-D); R.getCell("H27").numFmt="#,##0";
   } else h26.value=data.soldeManuel!=null?N(data.soldeManuel):null;
   R.getCell("I45").value=data.nom||""; R.getCell("I45").font={...(R.getCell("C45").font||{})}; R.getCell("I45").alignment={horizontal:"left"};
   wb.calcProperties={...(wb.calcProperties||{}),fullCalcOnLoad:true};
@@ -1876,7 +1878,7 @@ async function buildFinMoisXlsx(ExcelJS, tplBuffer, data){
 const fmtN = n => { n=Math.round(Number(n)||0); const s=String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g," "); return n<0?"- "+s:s; };
 async function exportFinMoisPdf(m){
   await refreshSig();
-  const k=pdfKit(), {doc,W,H}=k, L=14, R=W-14, p=profil||{}, d=fdmDoc(m), T=fdmTot(d), so=fdmSolde(m), mois=moisLabel(m), nom=(p.nom||"").toUpperCase();
+  const k=pdfKit(), {doc,W,H}=k, L=14, R=W-14, p=profil||{}, d=fdmWith(fdmDoc(m)), T=fdmTot(d), so=fdmSolde(m), mois=moisLabel(m), nom=(p.nom||"").toUpperCase();
   const st={font:"times",fontSize:10,textColor:0,lineColor:[0,0,0],lineWidth:.35,cellPadding:1.5,valign:"middle"};
   const hd={fillColor:[225,225,225],textColor:0,fontStyle:"bold",lineColor:[0,0,0],lineWidth:.35,halign:"center"};
   const tbl=o=>doc.autoTable({theme:"grid",margin:{left:L,right:L,bottom:14},styles:st,headStyles:hd,footStyles:{...hd,fillColor:[245,245,245]},...o});
@@ -1903,7 +1905,7 @@ async function exportFinMoisPdf(m){
   y=doc.lastAutoTable.finalY+4;
   tbl({startY:y,head:[["RECOUVREMENT ESPÈCES / VERSEMENT","MONTANT"]],body:[["Total recouvré en espèces (A)",fmtN(T.rec)],["Total versé en espèces",fmtN(T.verse)],[{content:"Solde après versement (V)",styles:B},{content:fmtN(T.V),styles:B}]],columnStyles:{0:{cellWidth:120},1:R2}});
   y=doc.lastAutoTable.finalY+4;
-  const caisse=so.calc?[["Solde de caisse en début de mois (S0)",fmtN(so.debut)],[{content:"SOLDE DE LA CAISSE DU MOIS (S0 + V - D)",styles:B},{content:fmtN(so.fin),styles:{...B,textColor:so.fin<0?[190,0,0]:0}}]]
+  const caisse=so.calc?[["Solde de caisse en début de mois (S0)",fmtN(so.debut)],...(T.AP?[["Approvisionnements de caisse reçus (APPRO)",fmtN(T.AP)]]:[]),[{content:T.AP?"SOLDE DE LA CAISSE DU MOIS (S0 + APPRO + V - D)":"SOLDE DE LA CAISSE DU MOIS (S0 + V - D)",styles:B},{content:fmtN(so.fin),styles:{...B,textColor:so.fin<0?[190,0,0]:0}}]]
     :[[{content:"SOLDE DE LA CAISSE DU MOIS (V - D)",styles:B},so.fin!=null?{content:fmtN(so.fin),styles:B}:""]];
   tbl({startY:y,head:[["ÉTAT DE CAISSE","MONTANT"]],body:caisse,columnStyles:{0:{cellWidth:120},1:R2},bodyStyles:{minCellHeight:8}});
   y=doc.lastAutoTable.finalY+6;
@@ -1946,7 +1948,7 @@ function bilanAnnee(y){
     const acts=new Set(parts.map(x=>x.f.id)).size, pers=parts.length;
     const vis=visites.filter(v=>(v.date||"").startsWith(m)).length;
     const mis=missions.filter(x=>(x.depart||"").startsWith(m)), depMis=mis.reduce((s,x)=>s+totalDep(x),0);
-    const doc=finmois.find(x=>x.id===m), T=fdmTot(doc||{});
+    const doc=finmois.find(x=>x.id===m), T=fdmTot(doc||{id:m});
     return {m,acts,pers,vis,mis:mis.length,depMis,G:T.G,TR:T.TR,ratio:T.ratio,has:!!doc};
   });
   const S=k=>rows.reduce((s,r)=>s+(r[k]||0),0), tot={acts:S("acts"),pers:S("pers"),vis:S("vis"),mis:S("mis"),depMis:S("depMis"),G:S("G"),TR:S("TR")};
@@ -2401,6 +2403,66 @@ async function exportSoldesXls(m){
     const [yy,mm]=m.split("-");
     await saveFile(`Suivi_solde_client_${MOIS_FR[+mm-1]}_${yy}.xlsx`,new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   }catch(e){ console.error(e); toast("Impossible de créer le fichier Excel"); }
+}
+
+// ================= DÉPENSES DES MISSIONS -> FIN DE MOIS =================
+// Les dépenses saisies dans les missions sont reprises automatiquement dans la fin de mois du mois de la dépense
+// (carburant -> « Carburant payé en caisse », frais de séjour et diverses -> « Dépenses diverses »). Elles se modifient dans l'onglet Missions.
+function fdmMis(m){
+  const carb=[], div=[];
+  for(const mi of missions) for(const d of (mi.depenses||[])){
+    const dt=d.date||mi.depart||""; if(!dt.startsWith(m) || !num(d.montant)) continue;
+    const base={id:"mis_"+mi.id+"_"+d.id, date:dt, montant:String(num(d.montant)), mis:true, mid:mi.id, dest:mi.destination||""};
+    const r=rubOf(d);
+    if(r===0){ const q=num(d.qte); carb.push({...base,type:d.type||"Gasoil",lieu:d.lieu||mi.destination||"",prix:q?String(Math.round(num(d.montant)/q)):""}); }
+    else if(r===1) div.push({...base,lib:["Frais de séjour",d.lieu||mi.destination].filter(Boolean).join(" - "),qte:d.qte||""});
+    else div.push({...base,lib:d.libelle||"Dépense de mission",qte:d.qte||""});
+  }
+  return {carb,div};
+}
+function fdmWith(doc){ if(!doc||doc._w||!doc.id) return doc||{}; const M=fdmMis(doc.id); return {...doc,_w:true,carb:[...(doc.carb||[]),...M.carb],div:[...(doc.div||[]),...M.div]}; }
+
+// ================= SUIVI DES APPROVISIONNEMENTS =================
+// Demandes (onglet Missions) : recuLe / montantRecu marquent la réception. Les approvisionnements « Caisse » reçus alimentent la caisse du mois.
+function allAppros(){
+  return [...appros.map(a=>({...a,src:"a"})), ...missions.flatMap(mi=>(mi.appros||[]).map(a=>({...a,src:"m",mid:mi.id,mdest:mi.destination||""})))];
+}
+const apRecu = a => hasVal(a.recuLe) ? (hasVal(a.montantRecu)?num(a.montantRecu):num(a.montant)) : 0;
+const apStatut = a => !hasVal(a.recuLe) ? "attente" : apRecu(a)<num(a.montant) ? "partiel" : "recu";
+const apRecusMois = (m,type) => allAppros().filter(a=>(a.recuLe||"").startsWith(m) && (!type||a.type===type)).reduce((s,a)=>s+apRecu(a),0);
+function setApRecu(a,recuLe,montantRecu){
+  const patch={recuLe:recuLe||"",montantRecu:recuLe?String(montantRecu):""};
+  if(a.src==="a"){ const o=appros.find(x=>x.id===a.id); if(o) saveA({...o,...patch}); }
+  else { const mi=missions.find(x=>x.id===a.mid); if(mi) saveM({...mi,appros:(mi.appros||[]).map(x=>x.id===a.id?{...x,...patch}:x)}); }
+}
+let apRecuEdit=null;
+const apPill = a => { const s=apStatut(a); return s==="recu"?`<span class="pill" style="background:#E6F8FB;color:#0E7490">✓ Reçu</span>`:s==="partiel"?`<span class="pill" style="background:#FEF9C3;color:#854D0E">Reçu en partie</span>`:`<span class="pill" style="background:#FDECEA;color:#c62828">⏳ En attente</span>`; };
+function approSuiviCard(m){
+  const A=allAppros(), mois=A.filter(a=>(a.date||"").startsWith(m)), anciens=A.filter(a=>(a.date||"")<m+"-01" && apStatut(a)!=="recu");
+  const list=[...anciens,...mois].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+  const dem=mois.reduce((s,a)=>s+num(a.montant),0), recC=apRecusMois(m,"Caisse"), recK=apRecusMois(m,"Carte"), att=A.filter(a=>apStatut(a)!=="recu").reduce((s,a)=>s+num(a.montant)-apRecu(a),0);
+  const row=a=>{ const ed=apRecuEdit===a.src+a.id, key=esc(a.src+":"+a.id);
+    return `<tr><td style="white-space:nowrap">${fr(a.date)}</td><td><b>${esc(a.type||"")}</b> ${apPill(a)}${a.src==="m"?` <span class="pill cl">🚗 ${esc(a.mdest||"mission")}</span>`:""}<div class="muted">${esc((a.motif||"").slice(0,80))}</div>
+      ${hasVal(a.recuLe)?`<div class="muted">Reçu le ${fr(a.recuLe)} : <b>${fmtN(apRecu(a))} F</b>${apStatut(a)==="partiel"?` · reste ${fmtN(num(a.montant)-apRecu(a))} F`:""}</div>`:""}
+      ${ed?`<div class="row mt"><div><label>Reçu le</label><input type="date" id="apR_d" value="${esc(a.recuLe||today())}"></div><div><label>Montant reçu</label><input id="apR_m" inputmode="decimal" value="${esc(hasVal(a.montantRecu)?a.montantRecu:num(a.montant))}"></div></div>
+        <div class="actions" style="margin-top:8px"><button class="btn sm" data-apok="${key}">✓ Enregistrer</button>${hasVal(a.recuLe)?`<button class="btn ghost sm" data-apclr="${key}">Annuler la réception</button>`:""}<button class="btn ghost sm" id="apRx">Fermer</button></div>`:""}</td>
+      <td style="text-align:right;white-space:nowrap"><b>${fmtN(a.montant)}</b></td><td style="white-space:nowrap">${ed?"":`<button class="btn ${hasVal(a.recuLe)?"ghost":""} sm" data-aprec="${key}">${hasVal(a.recuLe)?"✏":"✓ Reçu"}</button>`}</td></tr>`; };
+  return `<div class="card"><div class="head"><h2>📦 Suivi des approvisionnements · ${esc(moisLabel(m).toLowerCase())}</h2></div>
+    <div class="stats"><div class="stat"><b>${fmtN(dem)}</b><span>demandé ce mois (FCFA)</span></div><div class="stat"><b>${fmtN(recC)}</b><span>reçu en caisse ce mois</span></div><div class="stat"><b>${fmtN(recK)}</b><span>reçu sur carte ce mois</span></div><div class="stat"><b style="color:${att?"#c62828":"inherit"}">${fmtN(att)}</b><span>en attente (toutes demandes)</span></div></div>
+    <p class="muted" style="margin:10px 0">Les demandes se créent dans l'onglet <b>Missions</b>. Ici, touche <b>✓ Reçu</b> quand l'argent arrive : un approvisionnement de <b>caisse</b> reçu s'ajoute au solde de caisse du mois de réception.</p>
+    ${list.length?`<div class="scroll"><table><tbody>${list.map(row).join("")}</tbody></table></div>`:`<div class="muted">Aucune demande d'approvisionnement pour ce mois.</div>`}
+    <div class="actions" style="margin-top:10px"><button class="btn sec" id="apGoMis">+ Nouvelle demande (onglet Missions)</button></div>
+  </div>`;
+}
+function bindApproSuivi(){
+  const find=k=>{ const [src,id]=k.split(":"); return allAppros().find(a=>a.src===src&&a.id===id); };
+  document.querySelectorAll("[data-aprec]").forEach(b=>b.onclick=()=>{ const [src,id]=b.dataset.aprec.split(":"); apRecuEdit=src+id; renderFinMois(); });
+  const x=document.getElementById("apRx"); if(x) x.onclick=()=>{ apRecuEdit=null; renderFinMois(); };
+  document.querySelectorAll("[data-apok]").forEach(b=>b.onclick=()=>{ const a=find(b.dataset.apok); if(!a) return; const d=val("apR_d"), mt=num(val("apR_m"));
+    if(!d) return toast("Mets la date de réception"); if(!mt) return toast("Mets le montant reçu");
+    apRecuEdit=null; setApRecu(a,d,mt); toast(`Approvisionnement reçu ✓ ${fmtN(mt)} F${a.type==="Caisse"?" ajoutés à la caisse de "+moisLabel(d.slice(0,7)).toLowerCase():""}`); });
+  document.querySelectorAll("[data-apclr]").forEach(b=>b.onclick=()=>{ const a=find(b.dataset.apclr); if(!a) return; apRecuEdit=null; setApRecu(a,"",""); toast("Réception annulée"); });
+  const g=document.getElementById("apGoMis"); if(g) g.onclick=()=>{ apOpen=true; apEdit=null; const t=document.querySelector('nav button[data-tab="missions"]'); if(t) t.click(); setTimeout(()=>{ const c=document.getElementById("apCard"); c&&c.scrollIntoView({block:"start"}); },150); };
 }
 
 // ================= LISTES =================
