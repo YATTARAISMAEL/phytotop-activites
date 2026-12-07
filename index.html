@@ -1707,9 +1707,10 @@ function renderFinMois(){
   const NAV=[["fdm","📊","Fin de mois",T.ratio==null?"":pct(T.ratio)],["caisse","💰","Suivi de caisse",so.fin==null?"":fmtN(so.fin)],["cv","📋","Caneva",pc(cvD.total)],["so","👥","Solde client",soClients().length?fmtN(soT):""],["ap","📦","Appros",(()=>{ const n=allAppros().filter(a=>apStatut(a)!=="recu").length; return n?n+" en attente":""; })()],["saved","📁","Mois saisis",nSaved?String(nSaved):""]];
   const view = fdmView==="ap" ? approSuiviCard(fdmMonth) : fdmView==="caisse" ? vCaisse : fdmView==="cv" ? canevasCard(fdmMonth) : fdmView==="so" ? soldesCard(fdmMonth) : fdmView==="saved" ? fdmSavedCard() : vFdm;
   S.innerHTML=`<div class="head"><h2>Fin de mois</h2></div>
-  <div class="card" style="padding:10px 14px"><div class="row" style="align-items:center"><div style="flex:0 0 auto"><label style="margin:0">Mois</label></div><div><input type="month" id="fdmMonth" value="${esc(fdmMonth)}"></div></div></div>
+  <div class="card" style="padding:10px 14px"><div class="row" style="align-items:center"><div style="flex:0 0 auto"><label style="margin:0">Mois</label></div><div><input type="month" id="fdmMonth" value="${esc(fdmMonth)}"></div><div style="flex:0 0 auto"><button class="btn" id="fdmNewDep" style="background:var(--gold);color:#0F172A">➕ Dépense</button></div></div></div>
   <div class="fdmWrap"><div class="fdmNav">${NAV.map(([k,ic,t,sub])=>`<button data-fdmview="${k}" class="${fdmView===k?"on":""}"><span class="ic">${ic}</span><span class="lb">${t}${sub?`<small>${esc(sub)}</small>`:""}</span></button>`).join("")}</div>
   <div class="fdmBody">${view}</div></div>`;
+  $("#fdmNewDep").onclick=()=>goNewDep(true);
   S.querySelectorAll("[data-fdmview]").forEach(b=>b.onclick=()=>{ fdmView=b.dataset.fdmview; fdmEdit=null; renderFinMois(); const h=document.querySelector("header"); window.scrollTo({top:0}); });
   { const h=document.querySelector("header"); if(h) document.documentElement.style.setProperty("--hdr",(h.offsetHeight+8)+"px"); }
   $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
@@ -1757,7 +1758,7 @@ function fdmSection(sec,doc){
   const E=open&&fdmEdit?L.find(x=>x.id===fdmEdit):null;
   const def={date:E?E.date:(today().startsWith(fdmMonth)?today():fdmFin(fdmMonth)),type:"Gasoil",prix:String(lastPrix())};
   const input=([f,t,ty])=>{ const v=E?(E[f]??""):(def[f]??""), ph=f==="verse"?"Vide = tout versé":"";
-    return `<div><label>${t}</label><input id="fdmF_${f}" ${ty==="date"?`type="date" min="${fdmMonth}-01" max="${fdmFin(fdmMonth)}"`:ty==="num"?'inputmode="decimal"':""} ${f==="type"?'list="carbList2"':f==="lib"&&["rec","banq","chq"].includes(sec.k)?'list="soCliList"':""} value="${esc(v)}" placeholder="${ph}"></div>`; };
+    return `<div><label>${t}</label><input id="fdmF_${f}" ${ty==="date"?`type="date" min="${fdmMonth}-01" max="${fdmFin(fdmMonth)}"`:ty==="num"?'inputmode="decimal"':""} ${f==="type"?'list="carbList2"':f==="lib"&&["rec","banq","chq"].includes(sec.k)?'list="soCliList"':f==="lib"&&sec.k==="div"?'list="divList"':f==="lib"&&sec.k==="veh"?'list="vehList"':""} value="${esc(v)}" placeholder="${ph}"></div>`; };
   const line=d=>{ const m=sec.k==="rec"?`${amt(d.recouvre)} <span class="muted">/ versé ${amt(fdmVerse(d))||0}</span>`:amt(d.montant);
     const sc=["rec","banq","chq"].includes(sec.k)?soClients().find(c=>soMatch(d.lib,c.nom)):null, sf=sc?soFin(fdmMonth,sc):null;
     const extra=(sc&&sf!=null?` · 👥 ${esc(sc.nom)} : solde fin de mois ${fmtN(sf)} F`:"")+(sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:""));
@@ -1765,6 +1766,8 @@ function fdmSection(sec,doc){
   return `<div class="card" id="fdmSec_${sec.k}">
     <div class="head" style="margin-bottom:${open?10:0}px;cursor:pointer" data-fdmtog="${sec.k}"><h2>${sec.t}</h2><span class="muted"><b style="color:var(--g2)">${amt(tot)||0}</b> · ${L.length} ligne(s) ${open?"▲":"▼"}</span></div>
     ${open?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de la ligne du ${fr(E.date)}</div>`:""}
+      <datalist id="divList">${[...new Set(["Manutention","Déchargement","Chargement","Gardiennage","Contrat de bail","Loyer magasin","Transport de marchandises","Photocopies","Crédit téléphone","Restauration","Hébergement",...finmois.flatMap(x=>(x.div||[]).map(d=>d.lib)).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
+      <datalist id="vehList">${["Vidange","Pneus","Réparation","Lavage","Visite technique","Assurance","Pièces détachées"].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
       <datalist id="soCliList">${soClients().map(c=>`<option value="${esc(c.nom)}">`).join("")}</datalist>
       <datalist id="carbList2">${CARBS.map(c=>`<option value="${c}">`).join("")}</datalist>
       <div class="row">${sec.f.slice(0,2).map(input).join("")}</div>
@@ -1974,7 +1977,7 @@ function renderBilan(){
       <div class="stat"><b>${tot.vis}</b><span>visites plantation</span></div>
       <div class="stat"><b>${tot.mis}</b><span>missions · ${fmtN(tot.depMis)} F</span></div>
     </div>
-    <div class="actions" style="margin-top:12px"><button class="btn" id="tbPdf">📤 Bilan de l'année (PDF)</button><button class="btn ghost" id="tbXls">⬇ Excel</button></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="tbDep" style="background:var(--gold);color:#0F172A">➕ Nouvelle dépense</button><button class="btn" id="tbPdf">📤 Bilan de l'année (PDF)</button><button class="btn ghost" id="tbXls">⬇ Excel</button></div>
   </div>
   <div class="card"><div class="head"><h2>Ratio de gestion par mois</h2></div>
     <div style="display:flex;align-items:flex-end;gap:4px;height:130px;border-bottom:1px solid var(--bd);position:relative">
@@ -1989,6 +1992,7 @@ function renderBilan(){
   </tbody></table><p class="muted" style="margin:8px 0 0">Dépenses, recouvrements et ratio viennent de l'onglet « Fin de mois ».</p></div>`;
   $("#tbYear").onchange=e=>{ tbYear=e.target.value; renderBilan(); };
   $("#tbPdf").onclick=()=>exportBilanPdf(tbYear);
+  $("#tbDep").onclick=()=>goNewDep();
   $("#tbXls").onclick=()=>{ const {rows,tot}=bilanAnnee(tbYear);
     const aoa=[[`BILAN ${tbYear} — ${(profil.nom||"").toUpperCase()}`],[],["Mois","Formations / réunions","Présences","Visites","Missions","Dépenses missions","Dépenses zone (G)","Total recouvré (TR)","Ratio (%)"],
       ...rows.map(r=>[moisLabel(r.m),r.acts,r.pers,r.vis,r.mis,r.depMis,r.G,r.TR,r.ratio==null?"":+r.ratio.toFixed(2)]),["TOTAL",tot.acts,tot.pers,tot.vis,tot.mis,tot.depMis,tot.G,tot.TR,tot.ratio==null?"":+tot.ratio.toFixed(2)]];
@@ -2465,6 +2469,13 @@ function bindApproSuivi(){
   const g=document.getElementById("apGoMis"); if(g) g.onclick=()=>{ apOpen=true; apEdit=null; const t=document.querySelector('nav button[data-tab="missions"]'); if(t) t.click(); setTimeout(()=>{ const c=document.getElementById("apCard"); c&&c.scrollIntoView({block:"start"}); },150); };
 }
 
+// raccourci : ouvrir directement la saisie d'une dépense diverse (manutention, gardiennage…)
+function goNewDep(stay){
+  if(!stay) fdmMonth=today().slice(0,7);
+  fdmView="fdm"; fdmOpen="div"; fdmEdit=null;
+  const t=document.querySelector('nav button[data-tab="fdm"]'); if(t && tab!=="fdm") t.click(); else renderFinMois();
+  setTimeout(()=>{ const c=document.getElementById("fdmSec_div"); if(c) c.scrollIntoView({block:"start"}); const l=document.getElementById("fdmF_lib"); if(l) l.focus(); },120);
+}
 // ================= LISTES =================
 let mode="par";
 (function initListes(){
