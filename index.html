@@ -1119,7 +1119,7 @@ function renderMissions(){
   <div class="card flist">${list.length?list.map(m=>`
     <div class="item" data-id="${esc(m.id)}">
       <div><div class="t">${esc(m.destination||"Mission")} <span class="muted">· ${m.retour&&m.retour!==m.depart?`du ${fr(m.depart)} au ${fr(m.retour)}`:fr(m.depart)}</span></div>
-      <div class="muted" style="margin-top:3px">${esc(m.objet||"")} · ${(m.depenses||[]).length} dépense(s)</div></div>
+      <div class="muted" style="margin-top:3px">${m.effectuee?'<span class="pill" style="background:var(--gl);color:var(--g)">✓ Effectuée</span>':'<span class="pill" style="background:var(--goldl);color:var(--gold2)">⏳ Non effectuée</span>'} ${esc(m.objet||"")} · ${(m.depenses||[]).length} dépense(s)</div></div>
       <div class="count" style="font-size:15px">${money(totalDep(m))}</div>
     </div>`).join(""):`<div class="empty">${loaded?"Aucune mission ce mois-ci.<br>Crée-en une avec « + Nouvelle mission ».":"Chargement…"}</div>`}</div>`;
   $("#mNew").onclick=()=>{ mEdit="new"; S.innerHTML=""; renderMissions(); window.scrollTo(0,0); };
@@ -1328,10 +1328,18 @@ function renderMissionDetail(){
   const sansJ=deps.filter(d=>!rc(d.id).length).length;
   const appros=[...(m.appros||[])].sort((a,b)=>(a.date||"").localeCompare(b.date||""));
   const p=profilFor(m);
+  setTimeout(()=>{ const a=document.getElementById("mStA"), e=document.getElementById("mStE"); if(!a||!e) return;
+    a.onclick=()=>{ if(!m.effectuee) return; saveM({...m,effectuee:false,effectueeLe:""}); toast("Mission non effectuée : dépenses retirées de la fin de mois"); };
+    e.onclick=()=>{ if(m.effectuee) return; saveM({...m,effectuee:true,effectueeLe:today()}); toast("Mission effectuée ✓ : dépenses ajoutées à la fin de mois"); }; },0);
   S.innerHTML=`<button class="back" id="mBack">‹ Toutes les missions</button>
   <div class="card">
     <div class="head"><div><h2>${esc(m.destination)}</h2><div class="muted">${m.retour&&m.retour!==m.depart?`du ${fr(m.depart)} au ${fr(m.retour)} (${nbJours(m.depart,m.retour)} jours)`:fr(m.depart)}</div><div class="muted" style="margin-top:3px">${esc(m.objet||"")}</div></div>
       <div class="actions"><button class="btn ghost sm" id="mEditB">Modifier</button><button class="btn danger sm" id="mDelB">Supprimer</button></div></div>
+    <div style="margin:4px 0 12px;padding:10px 12px;border-radius:10px;border:1px solid ${m.effectuee?"#A5E8F3":"#FDE68A"};background:${m.effectuee?"var(--gl)":"var(--goldl)"}">
+      <label style="margin:0 0 6px">Statut de la mission</label>
+      <div class="seg" style="max-width:420px"><button id="mStA" class="${m.effectuee?"":"on"}">⏳ Non effectuée</button><button id="mStE" class="${m.effectuee?"on":""}">✓ Effectuée</button></div>
+      <div class="muted" style="margin-top:6px">${m.effectuee?`Effectuée${m.effectueeLe?" (marquée le "+fr(m.effectueeLe)+")":""} : ses dépenses (${money(tot)}) comptent dans la fin de mois.`:`Ordre de mission pas encore validé : ses dépenses <b>ne comptent pas</b> encore dans la fin de mois.`}</div>
+    </div>
     <label style="margin-top:4px">Envoyer un document</label>
     <div class="actions">
       <button class="btn sm" data-pdf="ordre">📤 Ordre de mission</button>
@@ -1667,7 +1675,10 @@ const lastPrix = () => { const L=finmois.flatMap(x=>x.carb||[]).filter(d=>num(d.
 function renderFinMois(){
   const S=$("#tab-fdm"), doc=fdmDoc(fdmMonth), T=fdmTot(doc), so=fdmSolde(fdmMonth);
   const col = T.ratio==null ? "var(--g2)" : T.ratio<1 ? "#0E7490" : T.ratio<=2 ? "#9a6700" : "#c62828";
-  const vFdm=`<div class="card"><div class="head"><h2>📊 Fichier de fin de mois</h2></div>
+  const misAtt=missions.filter(mi=>!mi.effectuee && (mi.depenses||[]).some(d=>(d.date||mi.depart||"").startsWith(fdmMonth)));
+  const vFdm=`${misAtt.length?`<div class="banner">⏳ ${misAtt.length} mission(s) non effectuée(s) ce mois : leurs dépenses ne sont pas comptées.
+    ${misAtt.map(mi=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span><b>${esc(mi.destination||"Mission")}</b> · ${fr(mi.depart)} · ${money(totalDep(mi))}</span><button class="btn sm" data-miseff="${esc(mi.id)}">✓ Marquer effectuée</button></div>`).join("")}</div>`:""}
+  <div class="card"><div class="head"><h2>📊 Fichier de fin de mois</h2></div>
     <div class="stats">
       <div class="stat"><b>${money(T.G)}</b><span>dépenses du mois (G)</span></div>
       <div class="stat"><b>${money(T.TR)}</b><span>total recouvré (TR)</span></div>
@@ -1711,6 +1722,7 @@ function renderFinMois(){
   <div class="fdmWrap"><div class="fdmNav">${NAV.map(([k,ic,t,sub])=>`<button data-fdmview="${k}" class="${fdmView===k?"on":""}"><span class="ic">${ic}</span><span class="lb">${t}${sub?`<small>${esc(sub)}</small>`:""}</span></button>`).join("")}</div>
   <div class="fdmBody">${view}</div></div>`;
   $("#fdmNewDep").onclick=()=>goNewDep(true);
+  S.querySelectorAll("[data-miseff]").forEach(b=>b.onclick=()=>{ const mi=missions.find(x=>x.id===b.dataset.miseff); if(mi){ saveM({...mi,effectuee:true,effectueeLe:today()}); toast("Mission effectuée ✓ : dépenses ajoutées"); } });
   S.querySelectorAll("[data-fdmview]").forEach(b=>b.onclick=()=>{ fdmView=b.dataset.fdmview; fdmEdit=null; renderFinMois(); const h=document.querySelector("header"); window.scrollTo({top:0}); });
   { const h=document.querySelector("header"); if(h) document.documentElement.style.setProperty("--hdr",(h.offsetHeight+8)+"px"); }
   $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
@@ -2414,7 +2426,7 @@ async function exportSoldesXls(m){
 // (carburant -> « Carburant payé en caisse », frais de séjour et diverses -> « Dépenses diverses »). Elles se modifient dans l'onglet Missions.
 function fdmMis(m){
   const carb=[], div=[];
-  for(const mi of missions) for(const d of (mi.depenses||[])){
+  for(const mi of missions.filter(x=>x.effectuee)) for(const d of (mi.depenses||[])){
     const dt=d.date||mi.depart||""; if(!dt.startsWith(m) || !num(d.montant)) continue;
     const base={id:"mis_"+mi.id+"_"+d.id, date:dt, montant:String(num(d.montant)), mis:true, mid:mi.id, dest:mi.destination||""};
     const r=rubOf(d);
