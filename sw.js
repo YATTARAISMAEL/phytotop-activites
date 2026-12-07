@@ -1,5 +1,5 @@
 // Fonctionne hors connexion : l'appli est gardée en mémoire sur le téléphone
-const CACHE = "phytotop-turquoise-20261207";
+const CACHE = "phytotop-nuit-20261207";
 const FILES = ["./","index.html","manifest.webmanifest","vendor/jspdf.umd.min.js","vendor/jspdf.plugin.autotable.min.js","vendor/xlsx.full.min.js","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon.png","vendor/firebase.js","vendor/pdf.min.js","vendor/pdf.worker.min.js","vendor/exceljs.min.js","vendor/modele_fin_de_mois.xlsx","vendor/modele_canevas_activite.xlsx"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

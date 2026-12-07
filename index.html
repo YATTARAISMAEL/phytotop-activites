@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a5f5c">
+<meta name="theme-color" content="#0F172A">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RAPHYTYA">
@@ -16,10 +16,10 @@
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/firebase.js"></script>
 <style>
-:root{--g:#0e9c97;--g2:#0a5f5c;--gl:#e1f5f4;--gold:#c9a227;--gold2:#8a6d0f;--goldl:#fbf3d9;--bg:#f5f8f8;--card:#fff;--tx:#1c2626;--mut:#617070;--bd:#d6e4e3;--red:#c62828}
+:root{--g:#0E7490;--g2:#0F172A;--gt:#06B6D4;--gl:#E6F8FB;--gold:#FACC15;--gold2:#854D0E;--goldl:#FEF9C3;--bg:#F4F7FA;--card:#fff;--tx:#0F172A;--mut:#5B6576;--bd:#D9E3EA;--red:#c62828}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;background:var(--bg);color:var(--tx);font-size:15px}
-header{background:linear-gradient(135deg,#0a5f5c,#0e8a86);color:#fff;border-bottom:3px solid var(--gold);padding:calc(14px + env(safe-area-inset-top)) 16px 0;position:sticky;top:0;z-index:20}
+header{background:linear-gradient(135deg,#0F172A 0%,#0F2A3D 55%,#0E5A6E 100%);color:#fff;border-bottom:3px solid var(--gold);padding:calc(14px + env(safe-area-inset-top)) 16px 0;position:sticky;top:0;z-index:20}
 body{padding-bottom:env(safe-area-inset-bottom)}
 #installBar{display:none;background:#fff8e1;color:#5d4300;padding:10px 14px;font-size:14px;align-items:center;gap:10px;justify-content:space-between}
 #installBar.on{display:flex}
@@ -30,8 +30,8 @@ header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.5px}
 header p{margin:2px 0 10px;font-size:12.5px;opacity:.8}
 header .prof{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
 nav{display:flex;gap:2px;overflow-x:auto}
-nav button{flex:1;background:transparent;border:0;color:#c9ecea;padding:10px 4px;font-size:12.5px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
-nav button.on{color:#f3d98b;border-bottom-color:var(--gold)}
+nav button{flex:1;background:transparent;border:0;color:#A5E8F3;padding:10px 4px;font-size:12.5px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:#FACC15;border-bottom-color:var(--gold)}
 main{max-width:860px;margin:0 auto;padding:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
@@ -40,10 +40,10 @@ main{max-width:860px;margin:0 auto;padding:14px}
 label{display:block;font-size:12.5px;color:var(--mut);margin:0 0 4px;font-weight:600}
 input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--bd);border-radius:9px;font-size:15px;background:#fff;color:var(--tx);font-family:inherit}
 textarea{min-height:64px;resize:vertical}
-input:focus,select:focus,textarea:focus{outline:2px solid #f0d277;border-color:var(--g)}
+input:focus,select:focus,textarea:focus{outline:2px solid #67E8F9;border-color:var(--g)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--g);color:#fff;border:0;border-radius:9px;padding:10px 14px;font-size:14.5px;font-weight:600;cursor:pointer}
 .btn:active{transform:translateY(1px)}
-.btn.sec{background:var(--goldl);color:var(--gold2);border:1px solid #ecd78f}
+.btn.sec{background:var(--goldl);color:var(--gold2);border:1px solid #FDE68A}
 .btn.ghost{background:transparent;color:var(--g2);border:1px solid var(--bd)}
 .btn.danger{background:#fdecea;color:var(--red)}
 .btn.sm{padding:6px 10px;font-size:13px}
@@ -65,7 +65,7 @@ td.n{width:30px;color:var(--mut)}
 .rap{background:#fff3f0;border:1px solid #f5b7a8;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}.rap h3{margin:0 0 6px;font-size:15px;color:#b23b1e;display:flex;justify-content:space-between;align-items:center}.rap .it{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px dashed #f0cfc6}.rap .it span{flex:1}.rap .it button{white-space:nowrap}
 .banner{background:#fff8e1;border:1px solid #ffe082;color:#6d4c00;padding:10px 12px;border-radius:10px;font-size:13.5px;margin-bottom:12px}
 .stats{display:flex;gap:10px;flex-wrap:wrap}
-.stat{flex:1 1 110px;background:var(--gl);border-radius:10px;padding:10px 12px;border-left:3px solid var(--gold)}
+.stat{flex:1 1 110px;background:var(--gl);border-radius:10px;padding:10px 12px;border-left:3px solid var(--gt)}
 .stat b{display:block;font-size:22px;color:var(--g2)}
 .stat span{font-size:12px;color:var(--mut)}
 .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
@@ -121,8 +121,8 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 #gate .sub{text-align:center;color:#66706a;font-size:13.5px;margin:0 0 16px}
 #gate .msg{font-size:13.5px;margin:10px 0 0;min-height:18px}
 #gate .msg.err{color:#c62828}
-#gate .msg.ok{color:#0a5f5c}
-#gate .lnk{background:none;border:0;color:#0a5f5c;font-weight:600;font-size:13.5px;padding:6px 0;cursor:pointer}
+#gate .msg.ok{color:#0F172A}
+#gate .lnk{background:none;border:0;color:#0F172A;font-weight:600;font-size:13.5px;padding:6px 0;cursor:pointer}
 #netBadge{display:none;background:#455a64;color:#fff;text-align:center;font-size:12.5px;padding:4px}
 #netBadge.on{display:block}
 </style>
@@ -1630,7 +1630,7 @@ const lastPrix = () => { const L=finmois.flatMap(x=>x.carb||[]).filter(d=>num(d.
 
 function renderFinMois(){
   const S=$("#tab-fdm"), doc=fdmDoc(fdmMonth), T=fdmTot(doc), so=fdmSolde(fdmMonth);
-  const col = T.ratio==null ? "var(--g2)" : T.ratio<1 ? "#0e9c97" : T.ratio<=2 ? "#9a6700" : "#c62828";
+  const col = T.ratio==null ? "var(--g2)" : T.ratio<1 ? "#0E7490" : T.ratio<=2 ? "#9a6700" : "#c62828";
   S.innerHTML=`<div class="head"><h2>Fin de mois · caisse et ratio</h2></div>
   <div class="card"><label>Mois</label><input type="month" id="fdmMonth" value="${esc(fdmMonth)}">
     <div class="stats" style="margin-top:10px">
@@ -1671,7 +1671,7 @@ function renderFinMois(){
       if(c.mois>fdmMonth){ hint.innerHTML=`<span class="muted">👥 ${esc(c.nom)} : suivi à partir de ${esc(moisLabel(c.mois).toLowerCase())}.</span>`; return; }
       const doc=fdmDoc(fdmMonth), old=fdmEdit?(doc[fdmOpen]||[]).find(x=>x.id===fdmEdit):null, oldAmt=old&&soMatch(old.lib,c.nom)?num(fdmOpen==="rec"?old.recouvre:old.montant):0;
       const avant=(soFin(fdmMonth,c)||0)+oldAmt, v=num(amF&&amF.value), apres=avant-v;
-      hint.innerHTML=`<div class="banner" style="margin:0;background:#e1f5f4;border-color:#9fdcd8;color:#0a5f5c">👥 <b>${esc(c.nom)}</b> : solde ${fmtN(avant)} F${v?` → <b>${fmtN(apres)} F</b> après ce versement`:""}</div>`; };
+      hint.innerHTML=`<div class="banner" style="margin:0;background:#E6F8FB;border-color:#A5E8F3;color:#0F172A">👥 <b>${esc(c.nom)}</b> : solde ${fmtN(avant)} F${v?` → <b>${fmtN(apres)} F</b> après ce versement`:""}</div>`; };
     lib.addEventListener("input",up); if(amF) amF.addEventListener("input",up); up(); }
   const pr=document.getElementById("fdmF_prix"), mt=document.getElementById("fdmF_montant"), ql=document.getElementById("fdmQteL");
   if(pr&&mt&&ql){ const up=()=>{ const p=num(pr.value), m=num(mt.value); ql.textContent=p&&m?`≈ ${(m/p).toFixed(2).replace(".",",")} litres`:""; }; pr.oninput=up; mt.oninput=up; up(); }
@@ -1854,7 +1854,7 @@ async function exportFinMoisPdf(m){
   const rt=T.ratio==null?"":T.ratio.toFixed(2).replace(".",",")+" %";
   tbl({startY:y,head:[["RECOUVREMENT SUR BANQUE","MONTANT"]],body:[["Total versements espèces sur banque par les clients",fmtN(T.banq)],["Total chèques effectivement encaissés par PhytoTop",fmtN(T.chq)],[{content:"TOTAL RECOUVREMENT BANQUE DU MOIS (B)",styles:B},{content:fmtN(T.B),styles:B}],
       [{content:"TOTAL RECOUVREMENT ESPÈCES (A) + BANQUE (B) = (TR)",styles:B},{content:fmtN(T.TR),styles:B}],
-      [{content:"RATIO DE GESTION (R) = G x 100 / TR",styles:B},{content:rt+(T.ratio==null?"":"  —  "+ratioTxt(T.ratio).toUpperCase()),styles:{...B,textColor:T.ratio==null?0:T.ratio<1?[0,128,124]:T.ratio<=2?[150,90,0]:[190,0,0]}}]],
+      [{content:"RATIO DE GESTION (R) = G x 100 / TR",styles:B},{content:rt+(T.ratio==null?"":"  —  "+ratioTxt(T.ratio).toUpperCase()),styles:{...B,textColor:T.ratio==null?0:T.ratio<1?[14,116,144]:T.ratio<=2?[150,90,0]:[190,0,0]}}]],
     columnStyles:{0:{cellWidth:125},1:R2}});
   y=doc.lastAutoTable.finalY+4; doc.setFont("times","bold"); doc.setFontSize(10);
   ["R < 1 %  =  TRÈS BONNE GESTION","1 % < R < 2 %  =  GESTION BONNE","R > 2 %  =  GESTION FAIBLE"].forEach((t,i)=>doc.text("•  "+t,L+2,y+3+i*5)); y+=19;
@@ -1897,7 +1897,7 @@ function bilanAnnee(y){
   const uniq=new Set(formations.flatMap(f=>(f.participants||[]).filter(p=>(p.date||"").startsWith(y)).map(personKey))).size;
   return {rows,tot,uniq};
 }
-const ratioCol = r => r==null ? "var(--mut)" : r<1 ? "#0e9c97" : r<=2 ? "#9a6700" : "#c62828";
+const ratioCol = r => r==null ? "var(--mut)" : r<1 ? "#0E7490" : r<=2 ? "#9a6700" : "#c62828";
 const pct = r => r==null ? "—" : r.toFixed(2).replace(".",",")+" %";
 function renderBilan(){
   const S=$("#tab-bilan"), years=[...new Set([String(new Date().getFullYear()),...formations.map(f=>(f.date||"").slice(0,4)),...finmois.map(x=>x.id.slice(0,4)),...missions.map(x=>(x.depart||"").slice(0,4))].filter(Boolean))].sort().reverse();
@@ -1919,7 +1919,7 @@ function renderBilan(){
   </div>
   <div class="card"><div class="head"><h2>Ratio de gestion par mois</h2></div>
     <div style="display:flex;align-items:flex-end;gap:4px;height:130px;border-bottom:1px solid var(--bd);position:relative">
-      ${[1,2].map(l=>`<div style="position:absolute;left:0;right:0;bottom:${l/mx*120}px;border-top:1px dashed ${l===1?"#0e9c97":"#c62828"};opacity:.6"><span class="muted" style="font-size:10px;position:absolute;right:0;top:-13px">${l} %</span></div>`).join("")}
+      ${[1,2].map(l=>`<div style="position:absolute;left:0;right:0;bottom:${l/mx*120}px;border-top:1px dashed ${l===1?"#0E7490":"#c62828"};opacity:.6"><span class="muted" style="font-size:10px;position:absolute;right:0;top:-13px">${l} %</span></div>`).join("")}
       ${rows.map(r=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">${r.ratio!=null?`<span style="font-size:9.5px;color:${ratioCol(r.ratio)};font-weight:700">${r.ratio.toFixed(1).replace(".",",")}</span><div style="width:70%;background:${ratioCol(r.ratio)};height:${Math.max(2,r.ratio/mx*120)}px;border-radius:3px 3px 0 0"></div>`:""}</div>`).join("")}
     </div>
     <div style="display:flex;gap:4px">${rows.map(r=>`<div style="flex:1;text-align:center;font-size:10.5px;color:var(--mut)">${MOIS_FR[+r.m.slice(5)-1].slice(0,3).toLowerCase()}</div>`).join("")}</div>
@@ -1941,7 +1941,7 @@ async function exportBilanPdf(y){
   const k=pdfKit("landscape"), {doc,W,H}=k, L=14, R=W-14, p=profil||{}, {rows,tot,uniq}=bilanAnnee(y);
   k.brand(); doc.setTextColor(0); doc.setFont("times","bold"); doc.setFontSize(15); doc.text(`BILAN ANNUEL ${y}`,W/2,16,{align:"center"});
   doc.setFontSize(11); doc.text("Commercial : "+(p.nom||"").toUpperCase(),L,28); if(p.zone) doc.text("Zone : "+p.zone,R,28,{align:"right"});
-  const B={fontStyle:"bold"}, rc=r=>({content:pct(r),styles:{...B,textColor:r==null?0:r<1?[0,128,124]:r<=2?[150,90,0]:[190,0,0]}});
+  const B={fontStyle:"bold"}, rc=r=>({content:pct(r),styles:{...B,textColor:r==null?0:r<1?[14,116,144]:r<=2?[150,90,0]:[190,0,0]}});
   doc.autoTable({startY:33,theme:"grid",margin:{left:L,right:L},styles:{font:"times",fontSize:10.5,textColor:0,lineColor:[0,0,0],lineWidth:.35,cellPadding:1.8,halign:"right"},
     headStyles:{fillColor:[225,225,225],textColor:0,fontStyle:"bold",lineColor:[0,0,0],lineWidth:.35,halign:"center"},
     head:[["Mois","Formations / réunions","Présences","Visites","Missions","Dépenses missions","Dépenses zone (G)","Total recouvré (TR)","Ratio"]],
@@ -2053,12 +2053,12 @@ function canevasCard(m){
   const D=cvData(m), cv=fdmDoc(m).canevas||{};
   const inp=(id,v,w,extra="")=>`<input id="${id}" inputmode="decimal" value="${esc(v)}" style="padding:7px 6px;width:${w}px" ${extra}>`;
   return `<div class="card" id="cvCard">
-    <div class="head" style="margin-bottom:${cvOpen?10:0}px;cursor:pointer" id="cvTog"><h2>📋 Caneva d'activité du mois</h2><span class="muted"><b style="color:${D.total>=0.95?"#0e9c97":D.total>=0.8?"#9a6700":"#c62828"}">${pc(D.total)}</b> ${cvOpen?"▲":"▼"}</span></div>
-    <div class="banner" style="margin:${cvOpen?0:10}px 0 ${cvOpen?10:0}px;background:#e1f5f4;border-color:#9fdcd8;color:#0a5f5c">⚙ Rempli automatiquement depuis tes formations : <b>${D.lines.plant.real}</b> planteur(s) / encadreur(s) formé(s) et <b>${D.lines.vend.real}</b> vendeur(s) de revendeurs formé(s) en ${esc(moisLabel(m).toLowerCase())}, recouvrement <b>${fmtN(D.lines.recouv.real)}</b> F.</div>
+    <div class="head" style="margin-bottom:${cvOpen?10:0}px;cursor:pointer" id="cvTog"><h2>📋 Caneva d'activité du mois</h2><span class="muted"><b style="color:${D.total>=0.95?"#0E7490":D.total>=0.8?"#9a6700":"#c62828"}">${pc(D.total)}</b> ${cvOpen?"▲":"▼"}</span></div>
+    <div class="banner" style="margin:${cvOpen?0:10}px 0 ${cvOpen?10:0}px;background:#E6F8FB;border-color:#A5E8F3;color:#0F172A">⚙ Rempli automatiquement depuis tes formations : <b>${D.lines.plant.real}</b> planteur(s) / encadreur(s) formé(s) et <b>${D.lines.vend.real}</b> vendeur(s) de revendeurs formé(s) en ${esc(moisLabel(m).toLowerCase())}, recouvrement <b>${fmtN(D.lines.recouv.real)}</b> F.</div>
     ${cvOpen?`<p class="muted" style="margin:0 0 8px">Les formations de planteurs et de vendeurs et le recouvrement se remplissent tout seuls (S1 = du 1 au 7, S2 = 8 au 14, S3 = 15 au 21, S4 = 22 à la fin). Tu peux tout corriger.</p>
     <div class="scroll"><table style="font-size:13px"><thead><tr><th>Action</th><th>Objectif</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>Total</th><th>%</th></tr></thead><tbody>
     ${CV_LINES.map(L=>{ const x=D.lines[L.k];
-      return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill" style="background:#0e9c97;color:#fff">⚙ AUTO</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
+      return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill" style="background:#0E7490;color:#fff">⚙ AUTO</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
         ${L.single?`<td colspan="4">${inp("cvS_"+L.k,cv.s&&hasVal(cv.s[L.k])?cv.s[L.k]:(L.k==="recouv"?x.real:""),110)}</td>`:[0,1,2,3].map(i=>`<td>${inp(`cvS_${L.k}_${i}`,(cv.s&&cv.s[L.k]!=null&&!Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k]))?(i?"0":cv.s[L.k]):(cv.s&&Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k][i]))?cv.s[L.k][i]:(L.auto?x.s[i]:""),L.money?90:40)}</td>`).join("")}
         <td style="text-align:right;font-weight:700">${L.money?fmtN(x.real):x.real}</td><td style="text-align:right;font-weight:700">${pc(x.pct)}</td></tr>`; }).join("")}
     <tr><td>Date d'arrivée des documents administratifs au siège</td><td colspan="5"><input type="date" id="cvDocs" value="${esc(D.dateDocs)}" style="padding:7px 6px"> <span class="muted">avant le ${fr(D.lim)} = 100 %</span></td><td></td><td style="text-align:right;font-weight:700">${pc(D.docs)}</td></tr>
@@ -2124,7 +2124,7 @@ async function exportCanevasPdf(m){
     [{content:"TAUX MOYEN D'ACTIVITÉS TERRAIN RÉALISÉES DANS LE MOIS (a)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.a),styles:{...B,fillColor:[230,230,230]}}],
     [{content:"ACTIVITÉS ADMINISTRATIVES",rowSpan:2,styles:B},{content:"Inventaire stock physique / écarts",styles:{halign:"left"}},{content:"déduction = -5 %",colSpan:6},"(b)",{content:pc(D.b),styles:B}],
     [{content:"Rapports de synthèse incomplets",styles:{halign:"left"}},{content:"déduction = -5 %",colSpan:6},"(c)",{content:pc(D.c),styles:B}],
-    [{content:"TAUX GÉNÉRAL D'ACTIVITÉS RÉALISÉES DANS LE MOIS (a + b + c)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.total),styles:{...B,fillColor:[230,230,230],textColor:D.total>=0.95?[0,128,124]:D.total>=0.8?[150,90,0]:[190,0,0]}}]];
+    [{content:"TAUX GÉNÉRAL D'ACTIVITÉS RÉALISÉES DANS LE MOIS (a + b + c)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.total),styles:{...B,fillColor:[230,230,230],textColor:D.total>=0.95?[14,116,144]:D.total>=0.8?[150,90,0]:[190,0,0]}}]];
   doc.autoTable({startY:31,theme:"grid",margin:{left:L,right:L},styles:st,headStyles:{...st,fillColor:[225,225,225],fontStyle:"bold"},
     head:[[{content:"ACTIVITÉS",rowSpan:2},{content:"ACTION À MENER",rowSpan:2},{content:"PRODUITS",rowSpan:2},{content:"PÉRIODE D'ACTIVITÉ",colSpan:7}],["OBJECTIF DU MOIS","RÉALISÉ Sem. 1","RÉALISÉ Sem. 2","RÉALISÉ Sem. 3","RÉALISÉ Sem. 4","RÉALISÉ MOIS","% RÉAL. MOIS"]],
     body,
@@ -2132,7 +2132,7 @@ async function exportCanevasPdf(m){
   let y=doc.lastAutoTable.finalY+4;
   doc.autoTable({startY:y,theme:"grid",margin:{left:R-70},tableWidth:70,styles:{...st,fontSize:8.5},headStyles:{...st,fontSize:8.5,fillColor:[225,225,225],fontStyle:"bold"},
     head:[[{content:"TAUX DE COMMISSION",colSpan:2}],["Taux d'activité","Taux comm."]],body:[["95 à 100 %","1,20 %"],["80 à 94 %","0,70 %"],["moins de 80 %","0,50 %"]],
-    didParseCell:h=>{ if(h.section==="body" && h.row.index===(D.comm===0.012?0:D.comm===0.007?1:2)){ h.cell.styles.fontStyle="bold"; h.cell.styles.fillColor=[224,245,244]; } }});
+    didParseCell:h=>{ if(h.section==="body" && h.row.index===(D.comm===0.012?0:D.comm===0.007?1:2)){ h.cell.styles.fontStyle="bold"; h.cell.styles.fillColor=[230,248,251]; } }});
   doc.setFont("times","normal"); doc.setFontSize(8.5);
   ["NB : l'évaluation des activités administratives est faite par la Direction Générale selon le barème :","1- Documents administratifs transmis dans le délai = 100 % / après le délai = 0 %",
    "2- Inventaire physique : écarts > 3 unités de vente sur l'ensemble du stock = -5 % sur la moyenne","3- Rapports de synthèse incomplets = -5 % sur la moyenne"].forEach((t,i)=>doc.text(t,L,y+4+i*4.5));
@@ -2149,7 +2149,7 @@ function fdmSavedCard(){
   const L=[...finmois].filter(d=>FDM_SECS.some(s=>(d[s.k]||[]).length)||hasVal(d.soldeDebut)||hasVal(d.soldeManuel)||d.canevas||(d.soldes||[]).length).sort((a,b)=>b.id.localeCompare(a.id));
   return `<div class="card"><div class="head"><h2>📁 Mois déjà saisis</h2></div>
     ${L.length?`<div class="scroll"><table><tbody>${L.map(d=>{ const T=fdmTot(d), n=FDM_SECS.reduce((s,x)=>s+(d[x.k]||[]).length,0);
-      return `<tr${d.id===fdmMonth?' style="background:#e1f5f4"':""}><td><b>${esc(moisLabel(d.id))}</b>${d.envoyeLe?' <span class="pill">✓ envoyé</span>':""}<div class="muted">${n} ligne(s) · ratio <b style="color:${ratioCol(T.ratio)}">${pct(T.ratio)}</b></div></td>
+      return `<tr${d.id===fdmMonth?' style="background:#E6F8FB"':""}><td><b>${esc(moisLabel(d.id))}</b>${d.envoyeLe?' <span class="pill">✓ envoyé</span>':""}<div class="muted">${n} ligne(s) · ratio <b style="color:${ratioCol(T.ratio)}">${pct(T.ratio)}</b></div></td>
         <td style="white-space:nowrap;text-align:right"><button class="btn sm" data-fdmgo="${esc(d.id)}">✏ Modifier</button> <button class="btn ghost sm" data-fdmpdf="${esc(d.id)}">📤</button></td></tr>`; }).join("")}</tbody></table></div>`
       :`<div class="muted">Aucun mois saisi pour l'instant.</div>`}
     <div class="actions" style="margin-top:10px"><label class="btn ghost sm" style="cursor:pointer">📥 Importer un fichier Excel de fin de mois<input type="file" id="fdmImp" accept=".xlsx,.xls" style="display:none"></label></div>
@@ -2229,11 +2229,11 @@ function soldesCard(m){
     ${soOpen?`
     ${L.length?`<p class="muted" style="margin:0 0 8px">Solde de fin ${esc(moisLabel(m).toLowerCase())} = solde du début du mois − versements du client trouvés dans ta fin de mois (recouvrements espèces, versements banque, chèques au nom du client).</p>
     <div class="scroll"><table style="font-size:13px"><thead><tr><th>Client</th><th style="text-align:right">Début du mois</th><th style="text-align:right">Versements</th><th style="text-align:right">Solde client</th><th>Comptabilité</th><th>Observation</th><th style="text-align:right">Différence</th></tr></thead><tbody>
-      ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b></td><td style="text-align:right">${x.debut==null?"":fmtN(x.debut)}</td><td style="text-align:right;color:#0e9c97">${x.vers?"− "+fmtN(x.vers):""}</td>
+      ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b></td><td style="text-align:right">${x.debut==null?"":fmtN(x.debut)}</td><td style="text-align:right;color:#0E7490">${x.vers?"− "+fmtN(x.vers):""}</td>
         <td style="text-align:right">${inp("soF_"+x.c.id,x.corrige?soRow(m,x.c).solde:(x.fin==null?"":Math.round(x.fin)),110)}${x.corrige?`<div class="muted" style="font-size:11px">corrigé à la main</div>`:""}</td>
         <td>${inp("soK_"+x.c.id,x.compta==null?"":x.compta,110,"compta")}</td><td><input id="soO_${x.c.id}" value="${esc(x.obs)}" style="padding:7px 6px;min-width:120px"></td>
         <td style="text-align:right;color:${x.diff?"#c62828":"inherit"}">${x.diff==null?"":fmtN(x.diff)}</td></tr>`).join("")}
-      <tr style="font-weight:700"><td>TOTAL</td><td></td><td style="text-align:right;color:#0e9c97">${L.some(x=>x.vers)?"− "+fmtN(L.reduce((s,x)=>s+x.vers,0)):""}</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr>
+      <tr style="font-weight:700"><td>TOTAL</td><td></td><td style="text-align:right;color:#0E7490">${L.some(x=>x.vers)?"− "+fmtN(L.reduce((s,x)=>s+x.vers,0)):""}</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr>
     </tbody></table></div>
     <p class="muted" style="margin:6px 0 0">Pour corriger un solde à la main, change le chiffre : les mois suivants partiront de ta correction. Efface-le pour revenir au calcul.</p>
     <div class="actions" style="margin-top:12px"><button class="btn" id="soPdf">📤 Suivi de solde client (PDF)</button><button class="btn sec" id="soXls">⬇ Excel</button></div>`
@@ -2484,7 +2484,7 @@ function fname(list,m,s,ext){
   if(list.length===1&&m==="par"){ const f=list[0]; return `Rapport_${(f.localite||"").replace(/[^\p{L}\d\-]+/gu,"_")}_${f.date}_au_${f.fin}.${ext}`; }
   return `Activites_${m==="recap"?"recap":m==="uniq"?"personnes":"rapports"}_${s.du||""}_${s.au||""}.${ext}`;
 }
-const GREEN=[14,156,151];
+const GREEN=[14,116,144];
 function pdfKit(orientation="portrait"){
   const { jsPDF } = window.jspdf;
   const doc=new jsPDF({unit:"mm",format:"a4",orientation});
