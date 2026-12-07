@@ -1686,13 +1686,14 @@ function fdmSection(sec,doc){
   const E=open&&fdmEdit?L.find(x=>x.id===fdmEdit):null;
   const def={date:E?E.date:(today().startsWith(fdmMonth)?today():fdmFin(fdmMonth)),type:"Gasoil",prix:String(lastPrix())};
   const input=([f,t,ty])=>{ const v=E?(E[f]??""):(def[f]??""), ph=f==="verse"?"Vide = tout versé":"";
-    return `<div><label>${t}</label><input id="fdmF_${f}" ${ty==="date"?`type="date" min="${fdmMonth}-01" max="${fdmFin(fdmMonth)}"`:ty==="num"?'inputmode="decimal"':""} ${f==="type"?'list="carbList2"':""} value="${esc(v)}" placeholder="${ph}"></div>`; };
+    return `<div><label>${t}</label><input id="fdmF_${f}" ${ty==="date"?`type="date" min="${fdmMonth}-01" max="${fdmFin(fdmMonth)}"`:ty==="num"?'inputmode="decimal"':""} ${f==="type"?'list="carbList2"':f==="lib"&&["rec","banq","chq"].includes(sec.k)?'list="soCliList"':""} value="${esc(v)}" placeholder="${ph}"></div>`; };
   const line=d=>{ const m=sec.k==="rec"?`${amt(d.recouvre)} <span class="muted">/ versé ${amt(fdmVerse(d))||0}</span>`:amt(d.montant);
     const extra=sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:"");
     return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap"><button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button></td></tr>`; };
   return `<div class="card" id="fdmSec_${sec.k}">
     <div class="head" style="margin-bottom:${open?10:0}px;cursor:pointer" data-fdmtog="${sec.k}"><h2>${sec.t}</h2><span class="muted"><b style="color:var(--g2)">${amt(tot)||0}</b> · ${L.length} ligne(s) ${open?"▲":"▼"}</span></div>
     ${open?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de la ligne du ${fr(E.date)}</div>`:""}
+      <datalist id="soCliList">${soClients().map(c=>`<option value="${esc(c.nom)}">`).join("")}</datalist>
       <datalist id="carbList2">${CARBS.map(c=>`<option value="${c}">`).join("")}</datalist>
       <div class="row">${sec.f.slice(0,2).map(input).join("")}</div>
       <div class="row mt">${sec.f.slice(2).map(input).join("")}</div>
@@ -2184,51 +2185,89 @@ async function importFinMoisXls(file){
 }
 
 // ================= SUIVI DE SOLDE CLIENT (fin de mois) =================
-let soOpen=false, soEdit=null;
-const soList = m => [...(fdmDoc(m).soldes||[])];
-const soDiff = c => hasVal(c.compta) ? num(c.solde)-num(c.compta) : null;
+// Clients suivis : profil.soldeClients = [{id,nom,depart,mois}] — solde de départ au début du mois « mois ».
+// Chaque mois : solde fin = solde du mois précédent − versements du client (recouvrements espèces, versements banque, chèques de la fin de mois).
+// Par mois (fdm.soldes) : [{cid, solde (correction facultative), compta, obs}]
+let soOpen=false, soCliEdit=null, soCliOpen=false;
+const soClients = () => [...((profil&&profil.soldeClients)||[])];
+const soMatch = (lib,nom) => { const a=norm(lib), b=norm(nom); return !!a && !!b && (a===b || a.includes(b) || b.includes(a)); };
+function soVers(m,c){ // versements du client dans le mois m
+  const d=finmois.find(x=>x.id===m); if(!d) return 0;
+  let t=0; for(const x of (d.rec||[])) if(soMatch(x.lib,c.nom)) t+=num(x.recouvre);
+  for(const k of ["banq","chq"]) for(const x of (d[k]||[])) if(soMatch(x.lib,c.nom)) t+=num(x.montant);
+  return t;
+}
+const soRow = (m,c) => ((fdmDoc(m).soldes)||[]).find(x=>x.cid===c.id) || {};
+function soFin(m,c,depth=0){ // solde du client à la fin du mois m
+  if(!c.mois || m<c.mois || depth>120) return null;
+  const r=soRow(m,c); if(hasVal(r.solde)) return num(r.solde);
+  const avant = m===c.mois ? num(c.depart) : soFin(prevMois(m),c,depth+1);
+  return avant==null ? null : avant-soVers(m,c);
+}
+const soDebut = (m,c) => !c.mois||m<c.mois ? null : m===c.mois ? num(c.depart) : soFin(prevMois(m),c);
+function soLines(m){ return soClients().filter(c=>c.mois&&c.mois<=m).map(c=>{ const r=soRow(m,c), fin=soFin(m,c), compta=hasVal(r.compta)?num(r.compta):null;
+  return {c,debut:soDebut(m,c),vers:soVers(m,c),fin,corrige:hasVal(r.solde),compta,diff:compta==null||fin==null?null:fin-compta,obs:r.obs||""}; }); }
 function soldesCard(m){
-  const L=soList(m), tot=L.reduce((s,c)=>s+num(c.solde),0), E=soEdit?L.find(x=>x.id===soEdit):null;
-  const prev=finmois.filter(x=>x.id<m&&(x.soldes||[]).length).sort((a,b)=>b.id.localeCompare(a.id))[0];
+  const L=soLines(m), tot=L.reduce((s,x)=>s+(x.fin||0),0), C=soClients(), E=soCliEdit?C.find(x=>x.id===soCliEdit):null;
+  const inp=(id,v,w,ph="")=>`<input id="${id}" inputmode="decimal" value="${esc(v)}" placeholder="${ph}" style="padding:7px 6px;width:${w}px">`;
   return `<div class="card" id="soCard">
     <div class="head" style="margin-bottom:${soOpen?10:0}px;cursor:pointer" id="soTog"><h2>👥 Suivi de solde client</h2><span class="muted"><b style="color:#c62828">${fmtN(tot)}</b> · ${L.length} client(s) ${soOpen?"▲":"▼"}</span></div>
-    ${soOpen?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de ${esc(E.client)}</div>`:""}
-      <div class="row"><div><label>Client</label><input id="soC" list="soClients" value="${esc(E?E.client:"")}" placeholder="Nom du client"></div><div><label>Solde client (FCFA)</label><input id="soS" inputmode="decimal" value="${esc(E?E.solde:"")}"></div></div>
-      <datalist id="soClients">${[...new Set(finmois.flatMap(x=>(x.soldes||[]).map(c=>c.client)).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
-      <div class="row mt"><div><label>Comptabilité (facultatif)</label><input id="soK" inputmode="decimal" value="${esc(E?E.compta||"":"")}" placeholder="Vide = rempli par la comptabilité"></div><div><label>Observation</label><input id="soO" value="${esc(E?E.obs||"":"")}"></div></div>
-      <div class="actions" style="margin-top:10px"><button class="btn" id="soAdd">${E?"✓ Enregistrer":"+ Ajouter le client"}</button>${E?`<button class="btn ghost" id="soCancel">Annuler</button>`:""}
-        ${!L.length&&prev?`<button class="btn sec" id="soPrev">↻ Reprendre les clients de ${esc(moisLabel(prev.id).toLowerCase())}</button>`:""}</div>
-      ${L.length?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Client</th><th style="text-align:right">Solde</th><th style="text-align:right">Compta</th><th style="text-align:right">Diff.</th><th></th></tr></thead><tbody>${L.map(c=>{ const d=soDiff(c);
-        return `<tr${E&&E.id===c.id?' style="background:#fff8e1"':""}><td>${esc(c.client)}${c.obs?`<div class="muted">${esc(c.obs)}</div>`:""}</td><td style="text-align:right;font-weight:700">${fmtN(c.solde)}</td><td style="text-align:right">${hasVal(c.compta)?fmtN(c.compta):""}</td><td style="text-align:right;color:${d?"#c62828":"inherit"}">${d==null?"":fmtN(d)}</td>
-          <td style="white-space:nowrap"><button class="btn ghost sm" data-soed="${esc(c.id)}">✏</button> <button class="btn ghost sm" data-sodel="${esc(c.id)}">🗑</button></td></tr>`; }).join("")}
-        <tr style="font-weight:700"><td>TOTAL</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr></tbody></table></div>
-      <div class="actions" style="margin-top:12px"><button class="btn" id="soPdf">📤 Suivi de solde client (PDF)</button><button class="btn sec" id="soXls">⬇ Excel</button></div>`:`<div class="muted" style="margin-top:10px">Aucun client pour ce mois.</div>`}`:""}
+    ${soOpen?`
+    ${L.length?`<p class="muted" style="margin:0 0 8px">Solde de fin ${esc(moisLabel(m).toLowerCase())} = solde du début du mois − versements du client trouvés dans ta fin de mois (recouvrements espèces, versements banque, chèques au nom du client).</p>
+    <div class="scroll"><table style="font-size:13px"><thead><tr><th>Client</th><th style="text-align:right">Début du mois</th><th style="text-align:right">Versements</th><th style="text-align:right">Solde client</th><th>Comptabilité</th><th>Observation</th><th style="text-align:right">Différence</th></tr></thead><tbody>
+      ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b></td><td style="text-align:right">${x.debut==null?"":fmtN(x.debut)}</td><td style="text-align:right;color:#2e7d32">${x.vers?"− "+fmtN(x.vers):""}</td>
+        <td style="text-align:right">${inp("soF_"+x.c.id,x.corrige?soRow(m,x.c).solde:(x.fin==null?"":Math.round(x.fin)),110)}${x.corrige?`<div class="muted" style="font-size:11px">corrigé à la main</div>`:""}</td>
+        <td>${inp("soK_"+x.c.id,x.compta==null?"":x.compta,110,"compta")}</td><td><input id="soO_${x.c.id}" value="${esc(x.obs)}" style="padding:7px 6px;min-width:120px"></td>
+        <td style="text-align:right;color:${x.diff?"#c62828":"inherit"}">${x.diff==null?"":fmtN(x.diff)}</td></tr>`).join("")}
+      <tr style="font-weight:700"><td>TOTAL</td><td></td><td style="text-align:right;color:#2e7d32">${L.some(x=>x.vers)?"− "+fmtN(L.reduce((s,x)=>s+x.vers,0)):""}</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr>
+    </tbody></table></div>
+    <p class="muted" style="margin:6px 0 0">Pour corriger un solde à la main, change le chiffre : les mois suivants partiront de ta correction. Efface-le pour revenir au calcul.</p>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="soPdf">📤 Suivi de solde client (PDF)</button><button class="btn sec" id="soXls">⬇ Excel</button></div>`
+    :`<div class="muted">${C.length?"Aucun client suivi pour ce mois (vérifie le mois de départ des clients).":"Ajoute d'abord tes clients et leur solde de départ ci-dessous."}</div>`}
+    <div class="head" style="margin:16px 0 6px;cursor:pointer" id="soCliTog"><h2>⚙ Clients suivis et solde de départ</h2><span class="muted">${C.length} ${soCliOpen||!C.length?"▲":"▼"}</span></div>
+    ${soCliOpen||!C.length?`
+      ${C.length?`<div class="scroll"><table><tbody>${C.map(c=>`<tr${E&&E.id===c.id?' style="background:#fff8e1"':""}><td><b>${esc(c.nom)}</b><div class="muted">départ : ${hasVal(c.depart)?fmtN(c.depart)+" F":"<b style=\"color:#c62828\">à renseigner</b>"} au début de ${esc(moisLabel(c.mois||"").toLowerCase()||"?")}</div></td>
+        <td style="white-space:nowrap;text-align:right"><button class="btn ghost sm" data-socli="${esc(c.id)}">✏</button> <button class="btn ghost sm" data-soclidel="${esc(c.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:""}
+      ${!C.length?`<div class="actions" style="margin:6px 0 10px"><button class="btn sec" id="soSeed">+ Mettre mes 4 clients (Alhassane Boubacar, Djibrila Aboulaye, Sanogo Bassirima, Souley Brahima)</button></div>`:""}
+      <div class="row mt"><div><label>Client</label><input id="soN" value="${esc(E?E.nom:"")}" placeholder="Nom du client"></div><div><label>Solde de départ (FCFA)</label><input id="soD" inputmode="decimal" value="${esc(E?E.depart||"":"")}"></div></div>
+      <div class="row mt"><div><label>Au début du mois de</label><input type="month" id="soM" value="${esc(E?E.mois||m:m)}"></div></div>
+      <div class="actions" style="margin-top:10px"><button class="btn" id="soCliSave">${E?"✓ Enregistrer le client":"+ Ajouter le client"}</button>${E?`<button class="btn ghost" id="soCliCancel">Annuler</button>`:""}</div>`:""}
+    `:""}
   </div>`;
 }
 function bindSoldes(m){
   const tg=document.getElementById("soTog"); if(!tg) return;
-  tg.onclick=()=>{ soOpen=!soOpen; soEdit=null; renderFinMois(); if(soOpen) setTimeout(()=>{ const c=document.getElementById("soCard"); c&&c.scrollIntoView({block:"start"}); },50); };
+  tg.onclick=()=>{ soOpen=!soOpen; renderFinMois(); if(soOpen) setTimeout(()=>{ const c=document.getElementById("soCard"); c&&c.scrollIntoView({block:"start"}); },50); };
   if(!soOpen) return;
-  const save=L=>{ const d=fdmDoc(m); saveFdm({...d,soldes:L}); };
-  $("#soAdd").onclick=()=>{ const client=val("soC").toUpperCase(), solde=val("soS"); if(!client) return toast("Mets le nom du client"); if(!hasVal(solde)) return toast("Mets le solde du client");
-    const L=soList(m), old=soEdit?L.find(x=>x.id===soEdit):null;
-    if(!old && L.some(x=>norm(x.client)===norm(client))) return toast("Ce client est déjà dans la liste : touche ✏ pour le modifier");
-    const c={id:old?old.id:uid("c"),client,solde:String(num(solde)),compta:hasVal(val("soK"))?String(num(val("soK"))):"",obs:val("soO")};
-    if(old) L[L.indexOf(old)]=c; else L.push(c);
-    ["soC","soS","soK","soO"].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=""; });
-    soEdit=null; save(L); toast(old?"Client modifié ✓":"Client ajouté ✓"); };
-  const cx=document.getElementById("soCancel"); if(cx) cx.onclick=()=>{ soEdit=null; renderFinMois(); };
-  const pv=document.getElementById("soPrev"); if(pv) pv.onclick=()=>{ const p=finmois.filter(x=>x.id<m&&(x.soldes||[]).length).sort((a,b)=>b.id.localeCompare(a.id))[0];
-    save(p.soldes.map(c=>({id:uid("c"),client:c.client,solde:c.solde,compta:"",obs:""}))); toast("Clients repris : mets à jour leurs soldes avec ✏"); };
-  document.querySelectorAll("[data-soed]").forEach(b=>b.onclick=()=>{ soEdit=b.dataset.soed; renderFinMois(); const e=document.getElementById("soS"); if(e) e.scrollIntoView({block:"center"}); });
-  document.querySelectorAll("[data-sodel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Retirer ce client de la liste ?")) return; if(soEdit===b.dataset.sodel) soEdit=null; save(soList(m).filter(x=>x.id!==b.dataset.sodel)); });
+  const ct=document.getElementById("soCliTog"); if(ct) ct.onclick=()=>{ soCliOpen=!soCliOpen; soCliEdit=null; renderFinMois(); };
+  const saveCli=list=>saveProfil({...(profil||{}),soldeClients:list});
+  const seed=document.getElementById("soSeed"); if(seed) seed.onclick=()=>{ saveCli(["ALHASSANE BOUBACAR","DJIBRILA ABOULAYE","SANOGO BASSIRIMA","SOULEY BRAHIMA"].map(n=>({id:uid("c"),nom:n,depart:"",mois:m}))); soCliOpen=true; toast("Clients ajoutés : mets leur solde de départ avec ✏"); };
+  const sv=document.getElementById("soCliSave"); if(sv) sv.onclick=()=>{ const nom=val("soN").toUpperCase(), dep=val("soD"), mo=val("soM");
+    if(!nom) return toast("Mets le nom du client"); if(!mo) return toast("Choisis le mois de départ");
+    const C=soClients(), old=soCliEdit?C.find(x=>x.id===soCliEdit):null;
+    if(!old && C.some(x=>norm(x.nom)===norm(nom))) return toast("Ce client est déjà dans la liste : touche ✏ pour le modifier");
+    const c={...(old||{}),id:old?old.id:uid("c"),nom,depart:hasVal(dep)?String(num(dep)):"",mois:mo};
+    if(old) C[C.indexOf(old)]=c; else C.push(c);
+    ["soN","soD"].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=""; });
+    soCliEdit=null; saveCli(C); toast(old?"Client modifié ✓":"Client ajouté ✓"); };
+  const cc=document.getElementById("soCliCancel"); if(cc) cc.onclick=()=>{ soCliEdit=null; renderFinMois(); };
+  document.querySelectorAll("[data-socli]").forEach(b=>b.onclick=()=>{ soCliEdit=b.dataset.socli; soCliOpen=true; renderFinMois(); const e=document.getElementById("soD"); if(e){ e.scrollIntoView({block:"center"}); e.focus(); } });
+  document.querySelectorAll("[data-soclidel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Ne plus suivre ce client ?")) return; saveCli(soClients().filter(x=>x.id!==b.dataset.soclidel)); });
+  // saisies du mois : correction du solde, comptabilité, observation
+  const upd=(cid,f,v)=>{ const d=fdmDoc(m), L=[...(d.soldes||[])].filter(x=>x.cid); let r=L.find(x=>x.cid===cid); if(!r){ r={cid}; L.push(r); } r[f]=v; saveFdm({...d,soldes:L}); };
+  for(const x of soLines(m)){
+    const f=document.getElementById("soF_"+x.c.id); if(f) f.onchange=()=>{ const v=f.value.trim(); const calc=(()=>{ const r=soRow(m,x.c); const save=r.solde; r.solde=""; const avant=m===x.c.mois?num(x.c.depart):soFin(prevMois(m),x.c); r.solde=save; return avant==null?null:avant-soVers(m,x.c); })();
+      upd(x.c.id,"solde", v===""||(calc!=null&&num(v)===Math.round(calc)) ? "" : String(num(v))); };
+    const k2=document.getElementById("soK_"+x.c.id); if(k2) k2.onchange=()=>upd(x.c.id,"compta",k2.value.trim()===""?"":String(num(k2.value)));
+    const o=document.getElementById("soO_"+x.c.id); if(o) o.onchange=()=>upd(x.c.id,"obs",o.value.trim());
+  }
   const pd=document.getElementById("soPdf"); if(pd) pd.onclick=()=>exportSoldesPdf(m).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); });
   const xl=document.getElementById("soXls"); if(xl) xl.onclick=()=>exportSoldesXls(m);
 }
 const soTitle = m => "SUIVI DE SOLDE CLIENT DE FIN "+moisLabel(m);
 async function exportSoldesPdf(m){
   await refreshSig();
-  const k=pdfKit("landscape"), {doc,W,H}=k, L=18, R=W-18, p=profil||{}, list=soList(m), tot=list.reduce((s,c)=>s+num(c.solde),0);
+  const k=pdfKit("landscape"), {doc,W,H}=k, L=18, R=W-18, p=profil||{}, list=soLines(m), tot=list.reduce((s,x)=>s+(x.fin||0),0);
   k.brand(); doc.setTextColor(0);
   doc.setDrawColor(200,0,0); doc.setLineWidth(.5); doc.rect(L,22,R-L,15); doc.setDrawColor(0);
   doc.setFont("times","bold"); doc.setFontSize(17); doc.text(soTitle(m),W/2,32,{align:"center"});
@@ -2236,7 +2275,7 @@ async function exportSoldesPdf(m){
   const st={font:"times",fontSize:11,textColor:0,lineColor:[0,0,0],lineWidth:.4,cellPadding:3,valign:"middle",minCellHeight:11};
   doc.autoTable({startY:51,theme:"grid",margin:{left:L,right:L},styles:st,headStyles:{...st,fillColor:[244,242,247],halign:"center",fontStyle:"normal",minCellHeight:15},
     head:[["CLIENTS",{content:"SOLDE CLIENT",styles:{fontStyle:"bold"}},"COMPTABILITE","DIFFERENCE","OBSERVATION"]],
-    body:list.map(c=>{ const d=soDiff(c); return [{content:c.client,styles:{halign:"center"}},{content:fmtN(c.solde),styles:{halign:"right",fontStyle:"bold"}},{content:hasVal(c.compta)?fmtN(c.compta):"",styles:{halign:"right"}},{content:d==null?"":fmtN(d),styles:{halign:"right"}},c.obs||""]; }),
+    body:list.map(x=>[{content:x.c.nom,styles:{halign:"center"}},{content:x.fin==null?"":fmtN(x.fin),styles:{halign:"right",fontStyle:"bold"}},{content:x.compta==null?"":fmtN(x.compta),styles:{halign:"right"}},{content:x.diff==null?"":fmtN(x.diff),styles:{halign:"right"}},x.obs]),
     columnStyles:{0:{cellWidth:72},1:{cellWidth:43},2:{cellWidth:43},3:{cellWidth:36},4:{cellWidth:"auto"}}});
   let y=doc.lastAutoTable.finalY+5; const bh=26, cols=[["COMMERCIAL",p.nom||""],["CHEF COMPTABLE",""],["DIRECTEUR GÉNÉRAL",dgName(p)]], bw=(R-L-16)/3;
   if(y+bh>H-8){ doc.addPage(); y=20; }
@@ -2249,16 +2288,15 @@ async function exportSoldesXls(m){
   try{
     if(!window.ExcelJS) await loadScript("vendor/exceljs.min.js");
     const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet("SOLDES CLIENTS",{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.5,header:0,footer:0}}});
-    const list=soList(m), p=profil||{}, n=list.length, last=4+n, thin={style:"thin",color:{argb:"FF000000"}}, B={top:thin,left:thin,bottom:thin,right:thin}, T="Times New Roman";
+    const list=soLines(m), p=profil||{}, last=4+list.length, thin={style:"thin",color:{argb:"FF000000"}}, B={top:thin,left:thin,bottom:thin,right:thin}, T="Times New Roman";
     ws.columns=[{width:34},{width:20},{width:20},{width:18},{width:34}];
-    ws.mergeCells("A1:E1"); const t=ws.getCell("A1"); t.value=soTitle(m); t.font={name:T,size:16,bold:true}; t.alignment={horizontal:"center",vertical:"middle"}; t.border={top:{style:"thin",color:{argb:"FFC00000"}},left:{style:"thin",color:{argb:"FFC00000"}},bottom:{style:"thin",color:{argb:"FFC00000"}},right:{style:"thin",color:{argb:"FFC00000"}}}; ws.getRow(1).height=36;
-    const tc=ws.getCell("E2"); tc.value={formula:`SUM(B5:B${Math.max(5,last)})`,result:list.reduce((s,c)=>s+num(c.solde),0)}; tc.numFmt="#,##0"; tc.font={name:T,size:18,bold:true,color:{argb:"FFC00000"}}; tc.alignment={horizontal:"right"}; ws.getRow(2).height=26;
+    ws.mergeCells("A1:E1"); const t=ws.getCell("A1"); t.value=soTitle(m); t.font={name:T,size:16,bold:true}; t.alignment={horizontal:"center",vertical:"middle"}; const red={style:"thin",color:{argb:"FFC00000"}}; t.border={top:red,left:red,bottom:red,right:red}; ws.getRow(1).height=36;
+    const tc=ws.getCell("E2"); tc.value={formula:`SUM(B5:B${Math.max(5,last)})`,result:list.reduce((s,x)=>s+(x.fin||0),0)}; tc.numFmt="#,##0"; tc.font={name:T,size:18,bold:true,color:{argb:"FFC00000"}}; tc.alignment={horizontal:"right"}; ws.getRow(2).height=26;
     ["CLIENTS","SOLDE CLIENT","COMPTABILITE","DIFFERENCE","OBSERVATION"].forEach((h,i)=>{ const c=ws.getCell(4,i+1); c.value=h; c.font={name:T,size:11,bold:i===1}; c.alignment={horizontal:"center",vertical:"middle"}; c.border=B; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF4F2F7"}}; }); ws.getRow(4).height=30;
-    list.forEach((cl,i)=>{ const r=5+i, row=ws.getRow(r); row.height=24;
-      const v=[cl.client,num(cl.solde),hasVal(cl.compta)?num(cl.compta):null,null,cl.obs||""];
-      v.forEach((x,j)=>{ const c=row.getCell(j+1); c.value=x; c.border=B; c.font={name:T,size:11,bold:j===1}; c.alignment={horizontal:j===0?"center":j===4?"left":"right",vertical:"middle"}; if(j>=1&&j<=3) c.numFmt="#,##0"; });
-      const d=soDiff(cl); row.getCell(4).value={formula:`IF(C${r}="","",B${r}-C${r})`,result:d==null?"":d}; });
-    const sr=last+2; [["A","COMMERCIAL"],["C","CHEF COMPTABLE"],["E","DIRECTEUR GÉNÉRAL"]].forEach(([c,x])=>{ const e=ws.getCell(c+sr); e.value=x; e.font={name:T,size:11}; });
+    list.forEach((x,i)=>{ const r=5+i, row=ws.getRow(r); row.height=24;
+      [x.c.nom,x.fin==null?null:Math.round(x.fin),x.compta,null,x.obs].forEach((v,j)=>{ const c=row.getCell(j+1); c.value=v; c.border=B; c.font={name:T,size:11,bold:j===1}; c.alignment={horizontal:j===0?"center":j===4?"left":"right",vertical:"middle"}; if(j>=1&&j<=3) c.numFmt="#,##0"; });
+      row.getCell(4).value={formula:`IF(C${r}="","",B${r}-C${r})`,result:x.diff==null?"":x.diff}; });
+    const sr=last+2; [["A","COMMERCIAL"],["C","CHEF COMPTABLE"],["E","DIRECTEUR GÉNÉRAL"]].forEach(([c,v])=>{ const e=ws.getCell(c+sr); e.value=v; e.font={name:T,size:11}; });
     ws.getCell("A"+(sr+4)).value=(p.nom||"").toUpperCase(); ws.getCell("E"+(sr+4)).value=dgName(p);
     const [yy,mm]=m.split("-");
     await saveFile(`Suivi_solde_client_${MOIS_FR[+mm-1]}_${yy}.xlsx`,new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
