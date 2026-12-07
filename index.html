@@ -78,7 +78,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 .seg button{flex:1;border:0;background:#fff;padding:9px 6px;font-size:13.5px;cursor:pointer;color:var(--tx)}
 .seg button.on{background:var(--g);color:#fff;font-weight:600}
 .empty{text-align:center;padding:26px 10px;color:var(--mut)}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#263238;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#263238;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}
 .modal .box{background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
@@ -688,7 +688,10 @@ function renderAll(){
   if(tab==="bilan") renderBilan();
   if(tab==="listes") renderListes();
   if(tab==="contacts"){ renderContacts(); renderSendCard(); }
+  fabSync();
 }
+function fabSync(){ const b=document.getElementById("fabAct"); if(!b) return; const vis=s=>{ const e=document.querySelector(s); return e && e.offsetParent!==null; };
+  b.style.display = (vis("#eSave")||vis("#vForm")||vis("#mForm")) ? "none" : ""; }
 function sorted(arr){ return [...arr].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0)); }
 function localites(){ return [...new Set(formations.map(f=>(f.localite||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr")); }
 
@@ -2536,7 +2539,7 @@ function actSheet(extra){
   $("#actX").onclick=closeAct; $("#actModal").onclick=e=>{ if(e.target.id==="actModal") closeAct(); };
   r.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const [i,j]=b.dataset.act.split("_").map(Number); const keep=ACTIONS[i][1][j][2](); if(keep!==true) closeAct(); });
 }
-(function(){ const b=document.createElement("button"); b.id="fabAct"; b.innerHTML="➕ Nouvelle action"; b.onclick=()=>actSheet(); document.body.appendChild(b); })();
+(function(){ const b=document.createElement("button"); b.id="fabAct"; b.innerHTML="➕ Nouvelle action"; b.onclick=()=>actSheet(); document.body.appendChild(b); new MutationObserver(()=>fabSync()).observe(document.querySelector("main"),{childList:true,subtree:true}); })();
 
 // ================= LISTES =================
 let mode="par";
