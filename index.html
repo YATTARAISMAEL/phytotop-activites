@@ -1673,8 +1673,23 @@ function renderFinMois(){
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn" id="fdmPdf">📤 Fin de mois (PDF)</button><button class="btn sec" id="fdmXls">⬇ Excel</button></div>
   </div>
+  ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
+  // ----- suivi de caisse -----
+  const yr=fdmMonth.slice(0,4), hist=Array.from({length:12},(_,i)=>`${yr}-${String(i+1).padStart(2,"0")}`).filter(m=>m<=fdmMonth).map(m=>{ const t=fdmTot(fdmDoc(m)), x=fdmSolde(m); return {m,t,x,has:finmois.some(d=>d.id===m)}; }).filter(r=>r.has||r.x.debut!=null);
+  const vCaisse=`<div class="card"><div class="head"><h2>💰 Suivi de la caisse · ${esc(moisLabel(fdmMonth).toLowerCase())}</h2></div>
+    <div class="scroll"><table><thead><tr><th>Dépenses</th><th style="text-align:right">Total</th><th style="text-align:right">Conso caisse</th><th style="text-align:right">Carte Shell + Total</th></tr></thead><tbody>
+      <tr><td>Carburants</td><td style="text-align:right">${fmtN(T.carb+T.shell)}</td><td style="text-align:right">${fmtN(T.carb)}</td><td style="text-align:right">${fmtN(T.shell)}</td></tr>
+      <tr><td>Véhicule</td><td></td><td style="text-align:right">${fmtN(T.veh)}</td><td></td></tr>
+      <tr><td>Diverses dépenses</td><td></td><td style="text-align:right">${fmtN(T.div)}</td><td></td></tr>
+      <tr style="font-weight:700"><td>Total dépenses sur la caisse (D)</td><td></td><td style="text-align:right">${fmtN(T.D)}</td><td></td></tr>
+      <tr style="font-weight:700"><td>Total dépenses générales de la zone (G)</td><td style="text-align:right">${fmtN(T.G)}</td><td></td><td></td></tr></tbody></table></div>
+    <div class="scroll mt"><table><tbody>
+      <tr><td>Total recouvré en espèces (A)</td><td style="text-align:right">${fmtN(T.rec)}</td></tr>
+      <tr><td>Total versé en espèces</td><td style="text-align:right">${fmtN(T.verse)}</td></tr>
+      <tr style="font-weight:700"><td>Solde après versement (V)</td><td style="text-align:right">${fmtN(T.V)}</td></tr></tbody></table></div>
+  </div>
   <div class="card">
-    <div class="head" style="margin-bottom:6px"><h2>💰 État de caisse</h2></div>
+    <div class="head" style="margin-bottom:6px"><h2>🧮 État de caisse</h2></div>
     <div class="row">
       <div><label>Solde de caisse au début du mois</label><input id="fdmDeb" inputmode="numeric" value="${esc(doc.soldeDebut||"")}" placeholder="${so.auto?"Report auto : "+amt(so.debut):"Facultatif"}"></div>
       ${so.calc?`<div><label>Solde de caisse en fin de mois</label><div class="stat" style="padding:8px 12px"><b style="font-size:19px">${money(so.fin)}</b></div></div>`
@@ -1682,11 +1697,13 @@ function renderFinMois(){
     </div>
     <p class="muted" style="margin:8px 0 0">${so.calc?`Calculé : ${so.auto?"report du mois précédent":"solde de début"} ${amt(so.debut)||0} + recouvré non versé ${amt(T.V)||0} − dépenses sur la caisse ${amt(T.D)||0}.`:"Mets le solde de début du mois pour qu'il soit calculé tout seul (il sera repris automatiquement le mois suivant)."}</p>
   </div>
-  ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
+  ${hist.length?`<div class="card"><div class="head"><h2>📈 Évolution de la caisse en ${yr}</h2></div><div class="scroll"><table style="font-size:13.5px"><thead><tr><th>Mois</th><th style="text-align:right">Début</th><th style="text-align:right">+ Non versé (V)</th><th style="text-align:right">− Dépenses (D)</th><th style="text-align:right">Fin de mois</th></tr></thead><tbody>
+    ${hist.map(r=>`<tr${r.m===fdmMonth?' style="background:#E6F8FB"':""}><td>${esc(moisLabel(r.m).toLowerCase())}</td><td style="text-align:right">${r.x.debut==null?"—":fmtN(r.x.debut)}</td><td style="text-align:right">${fmtN(r.t.V)}</td><td style="text-align:right">${fmtN(r.t.D)}</td><td style="text-align:right;font-weight:700;color:${r.x.fin!=null&&r.x.fin<0?"#c62828":"inherit"}">${r.x.fin==null?"—":fmtN(r.x.fin)}</td></tr>`).join("")}
+  </tbody></table></div></div>`:""}`;
   if(fdmView==="cv") cvOpen=true; if(fdmView==="so") soOpen=true;
   const cvD=cvData(fdmMonth), soT=soLines(fdmMonth).reduce((a,x)=>a+(x.fin||0),0), nSaved=finmois.filter(d=>FDM_SECS.some(x=>(d[x.k]||[]).length)||d.canevas||(d.soldes||[]).length).length;
-  const NAV=[["fdm","📊","Fin de mois",T.ratio==null?"":pct(T.ratio)],["cv","📋","Caneva",pc(cvD.total)],["so","👥","Solde client",soClients().length?fmtN(soT):""],["saved","📁","Mois saisis",nSaved?String(nSaved):""]];
-  const view = fdmView==="cv" ? canevasCard(fdmMonth) : fdmView==="so" ? soldesCard(fdmMonth) : fdmView==="saved" ? fdmSavedCard() : vFdm;
+  const NAV=[["fdm","📊","Fin de mois",T.ratio==null?"":pct(T.ratio)],["caisse","💰","Suivi de caisse",so.fin==null?"":fmtN(so.fin)],["cv","📋","Caneva",pc(cvD.total)],["so","👥","Solde client",soClients().length?fmtN(soT):""],["saved","📁","Mois saisis",nSaved?String(nSaved):""]];
+  const view = fdmView==="caisse" ? vCaisse : fdmView==="cv" ? canevasCard(fdmMonth) : fdmView==="so" ? soldesCard(fdmMonth) : fdmView==="saved" ? fdmSavedCard() : vFdm;
   S.innerHTML=`<div class="head"><h2>Fin de mois</h2></div>
   <div class="card" style="padding:10px 14px"><div class="row" style="align-items:center"><div style="flex:0 0 auto"><label style="margin:0">Mois</label></div><div><input type="month" id="fdmMonth" value="${esc(fdmMonth)}"></div></div></div>
   <div class="fdmWrap"><div class="fdmNav">${NAV.map(([k,ic,t,sub])=>`<button data-fdmview="${k}" class="${fdmView===k?"on":""}"><span class="ic">${ic}</span><span class="lb">${t}${sub?`<small>${esc(sub)}</small>`:""}</span></button>`).join("")}</div>
