@@ -2190,7 +2190,7 @@ async function importFinMoisXls(file){
 // Par mois (fdm.soldes) : [{cid, solde (correction facultative), compta, obs}]
 let soOpen=false, soCliEdit=null, soCliOpen=false;
 const soClients = () => [...((profil&&profil.soldeClients)||[])];
-const soMatch = (lib,nom) => { const a=norm(lib), b=norm(nom); return !!a && !!b && (a===b || a.includes(b) || b.includes(a)); };
+const soMatch = (lib,nom) => { const a=norm(lib), b=norm(nom); if(a.length<3||b.length<3) return a===b&&!!a; return a===b || a.includes(b) || b.includes(a); };
 function soVers(m,c){ // versements du client dans le mois m
   const d=finmois.find(x=>x.id===m); if(!d) return 0;
   let t=0; for(const x of (d.rec||[])) if(soMatch(x.lib,c.nom)) t+=num(x.recouvre);
@@ -2228,7 +2228,12 @@ function soldesCard(m){
     ${soCliOpen||!C.length?`
       ${C.length?`<div class="scroll"><table><tbody>${C.map(c=>`<tr${E&&E.id===c.id?' style="background:#fff8e1"':""}><td><b>${esc(c.nom)}</b><div class="muted">départ : ${hasVal(c.depart)?fmtN(c.depart)+" F":"<b style=\"color:#c62828\">à renseigner</b>"} au début de ${esc(moisLabel(c.mois||"").toLowerCase()||"?")}</div></td>
         <td style="white-space:nowrap;text-align:right"><button class="btn ghost sm" data-socli="${esc(c.id)}">✏</button> <button class="btn ghost sm" data-soclidel="${esc(c.id)}">🗑</button></td></tr>`).join("")}</tbody></table></div>`:""}
-      ${!C.length?`<div class="actions" style="margin:6px 0 10px"><button class="btn sec" id="soSeed">+ Mettre mes 4 clients (Alhassane Boubacar, Djibrila Aboulaye, Sanogo Bassirima, Souley Brahima)</button></div>`:""}
+      <div style="margin:8px 0 12px;padding:10px;border:1px dashed var(--bd);border-radius:10px">
+        <label>📋 Coller une liste de clients (un par ligne : nom puis solde)</label>
+        <textarea id="soPaste" placeholder="ex.&#10;INOVE PHYTO COMMERCE GENERAL 54927289&#10;KANGA JOSIANE 0"></textarea>
+        <div class="row mt"><div><label>Soldes au début du mois de</label><input type="month" id="soPasteM" value="${esc(m)}"></div><div style="align-self:flex-end"><label class="chk"><input type="checkbox" id="soPasteR" ${C.length?"":"checked"}> Remplacer la liste actuelle</label></div></div>
+        <div class="actions" style="margin-top:8px"><button class="btn sec" id="soPasteGo">Importer la liste</button></div>
+      </div>
       <div class="row mt"><div><label>Client</label><input id="soN" value="${esc(E?E.nom:"")}" placeholder="Nom du client"></div><div><label>Solde de départ (FCFA)</label><input id="soD" inputmode="decimal" value="${esc(E?E.depart||"":"")}"></div></div>
       <div class="row mt"><div><label>Au début du mois de</label><input type="month" id="soM" value="${esc(E?E.mois||m:m)}"></div></div>
       <div class="actions" style="margin-top:10px"><button class="btn" id="soCliSave">${E?"✓ Enregistrer le client":"+ Ajouter le client"}</button>${E?`<button class="btn ghost" id="soCliCancel">Annuler</button>`:""}</div>`:""}
@@ -2241,7 +2246,15 @@ function bindSoldes(m){
   if(!soOpen) return;
   const ct=document.getElementById("soCliTog"); if(ct) ct.onclick=()=>{ soCliOpen=!soCliOpen; soCliEdit=null; renderFinMois(); };
   const saveCli=list=>saveProfil({...(profil||{}),soldeClients:list});
-  const seed=document.getElementById("soSeed"); if(seed) seed.onclick=()=>{ saveCli(["ALHASSANE BOUBACAR","DJIBRILA ABOULAYE","SANOGO BASSIRIMA","SOULEY BRAHIMA"].map(n=>({id:uid("c"),nom:n,depart:"",mois:m}))); soCliOpen=true; toast("Clients ajoutés : mets leur solde de départ avec ✏"); };
+  const pg=document.getElementById("soPasteGo"); if(pg) pg.onclick=async()=>{
+    const mo=val("soPasteM"); if(!mo) return toast("Choisis le mois des soldes");
+    const rows=val("soPaste").split(/\n+/).map(l=>l.trim()).filter(Boolean).map(l=>{ const mm=l.match(/^(.*?)[\s:;=\-]+(-?\d[\d\s.,]*)\s*(F|FCFA|CFA)?$/i); return mm?{nom:mm[1].trim().toUpperCase(),depart:String(num(mm[2].replace(/[\s.]/g,"").replace(",",".")))}:{nom:l.toUpperCase(),depart:""}; }).filter(r=>r.nom);
+    if(!rows.length) return toast("Colle d'abord la liste");
+    const repl=$("#soPasteR").checked;
+    if(!await askConfirm(`${repl?"Remplacer la liste par":"Ajouter / mettre à jour"} ${rows.length} client(s), soldes au début de ${moisLabel(mo).toLowerCase()} ?\n\n${rows.map(r=>r.nom+" : "+(hasVal(r.depart)?fmtN(r.depart):"?")).join("\n")}`,"Importer")) return;
+    let C=repl?[]:soClients();
+    for(const r of rows){ const old=C.find(c=>norm(c.nom)===norm(r.nom)); if(old){ old.depart=r.depart; old.mois=mo; } else C.push({id:uid("c"),nom:r.nom,depart:r.depart,mois:mo}); }
+    saveCli(C); soCliOpen=true; toast(`${rows.length} client(s) importé(s) ✓`); };
   const sv=document.getElementById("soCliSave"); if(sv) sv.onclick=()=>{ const nom=val("soN").toUpperCase(), dep=val("soD"), mo=val("soM");
     if(!nom) return toast("Mets le nom du client"); if(!mo) return toast("Choisis le mois de départ");
     const C=soClients(), old=soCliEdit?C.find(x=>x.id===soCliEdit):null;
