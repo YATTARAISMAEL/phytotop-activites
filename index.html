@@ -606,7 +606,7 @@ function setBanner(html){ $("#banner").innerHTML = html ? `<div class="banner">$
   db.collection("missions").onSnapshot(s=>{ missions=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
   db.collection("appros").onSnapshot(s=>{ appros=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
   db.collection("magasin").onSnapshot(s=>{ magasin=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
-  db.collection("finmois").onSnapshot(s=>{ finmois=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); renderAll(); }, ()=>{});
+  db.collection("finmois").onSnapshot(s=>{ finmois=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); if(tab==="fdm" && typeof fdmQuiet!=="undefined" && Date.now()-fdmQuiet<2500) return; renderAll(); }, ()=>{});
   db.collection("visites").onSnapshot(s=>{ visites=s.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))})); if(!s.metadata.fromCache && !vOk){ vOk=true; done(); } renderAll(); }, fail);
   db.doc(PROFIL_PATH).onSnapshot(s=>{ if(s.exists){ profil=JSON.parse(JSON.stringify(s.data())); refreshSig(); renderAll(); } }, ()=>{});
 })();
@@ -1637,8 +1637,8 @@ const FDM_SECS=[
   {k:"banq",t:"🏦 Versements banque des clients",f:[["date","Date","date"],["lib","Client","text"],["montant","Montant (FCFA)","num"]]},
   {k:"chq",t:"📝 Chèques encaissés par PhytoTop",f:[["date","Date","date"],["lib","Désignation","text"],["montant","Montant (FCFA)","num"]]}
 ];
-let fdmMonth=today().slice(0,7), fdmOpen=null, fdmEdit=null, fdmView="fdm";
-function saveFdm(d){ if(!d.createdBy && ME()) d={...d,createdBy:ME().uid}; const i=finmois.findIndex(x=>x.id===d.id); if(i>=0) finmois[i]=d; else finmois.push(d); renderAll();
+let fdmMonth=today().slice(0,7), fdmOpen=null, fdmEdit=null, fdmView="fdm", fdmQuiet=0;
+function saveFdm(d,silent){ if(!d.createdBy && ME()) d={...d,createdBy:ME().uid}; const i=finmois.findIndex(x=>x.id===d.id); if(i>=0) finmois[i]=d; else finmois.push(d); if(silent) fdmQuiet=Date.now(); else renderAll();
   if(db) enqueue("fdm_"+d.id, ()=>db.collection("finmois").doc(d.id).set(clean(d))); }
 const fdmDoc = m => finmois.find(x=>x.id===m) || {id:m,mois:m,carb:[],shell:[],veh:[],div:[],rec:[],banq:[],chq:[],soldeDebut:"",soldeManuel:""};
 const fdmLib = (k,d) => k==="carb" ? [d.type||"Gasoil",d.lieu].filter(Boolean).join(" - ") : (d.lib||"");
@@ -2089,7 +2089,7 @@ function cvPrevObj(m){ const p=finmois.filter(x=>x.id<m && x.canevas && x.caneva
 function cvData(m){
   const d=fdmDoc(m), cv=d.canevas||{}, A=cvAuto(m), prev=cvPrevObj(m), out={lines:{}};
   for(const L of CV_LINES){
-    const objRaw=cv.obj&&hasVal(cv.obj[L.k])?cv.obj[L.k]:(hasVal(prev[L.k])?prev[L.k]:L.obj), obj=num(objRaw);
+    const objRaw=cv.obj&&hasVal(cv.obj[L.k])?cv.obj[L.k]:(L.k==="recouv"?"":(hasVal(prev[L.k])?prev[L.k]:L.obj)), obj=num(objRaw);
     let s=[0,0,0,0], real;
     if(L.single){ const ov=cv.s&&cv.s[L.k]; real=hasVal(ov)?num(ov):(L.k==="recouv"?A.recouv:0); }
     else { const raw=cv.s&&cv.s[L.k], ov=Array.isArray(raw)?raw:(hasVal(raw)?[String(raw),"0","0","0"]:[]); s=[0,1,2,3].map(i=>hasVal(ov[i])?num(ov[i]):(L.auto?A[L.k][i]:0)); real=s.reduce((a,b)=>a+b,0); }
@@ -2112,7 +2112,13 @@ function canevasCard(m){
   return `<div class="card" id="cvCard">
     <div class="head" style="margin-bottom:${cvOpen?10:0}px;cursor:pointer" id="cvTog"><h2>📋 Caneva d'activité du mois</h2><span class="muted"><b style="color:${D.total>=0.95?"#0E7490":D.total>=0.8?"#9a6700":"#c62828"}">${pc(D.total)}</b> ${cvOpen?"▲":"▼"}</span></div>
     <div class="banner" style="margin:${cvOpen?0:10}px 0 ${cvOpen?10:0}px;background:#E6F8FB;border-color:#A5E8F3;color:#0F172A">⚙ Rempli automatiquement depuis tes formations : <b>${D.lines.plant.real}</b> planteur(s) / encadreur(s) formé(s) et <b>${D.lines.vend.real}</b> vendeur(s) de revendeurs formé(s) en ${esc(moisLabel(m).toLowerCase())}, recouvrement <b>${fmtN(D.lines.recouv.real)}</b> F.</div>
-    ${cvOpen?`<p class="muted" style="margin:0 0 8px">Les formations de planteurs et de vendeurs et le recouvrement se remplissent tout seuls (S1 = du 1 au 7, S2 = 8 au 14, S3 = 15 au 21, S4 = 22 à la fin). Tu peux tout corriger.</p>
+    ${cvOpen?`<div style="background:var(--goldl);border:1px solid #FDE68A;border-radius:10px;padding:10px 12px;margin-bottom:10px">
+      <label style="color:var(--gold2)">💰 Montant à recouvrer (CA) de ${esc(moisLabel(m).toLowerCase())} — à mettre à jour chaque mois</label>
+      <div class="row" style="align-items:center"><div><input id="cvCA" inputmode="decimal" value="${esc(D.lines.recouv.objRaw)}" placeholder="ex. 25 000 000"></div>
+      <div class="muted" style="flex:1 1 200px">Recouvré ce mois : <b>${fmtN(D.lines.recouv.real)} F</b> · taux <b>${pc(D.lines.recouv.pct)}</b>${cvPrevObj(m).recouv?` · mois précédent : ${fmtN(cvPrevObj(m).recouv)} F`:""}</div></div>
+      ${hasVal(D.lines.recouv.objRaw)?"":`<div style="color:#c62828;font-size:13px;margin-top:6px">⚠ Montant à recouvrer pas encore renseigné pour ce mois.</div>`}
+    </div>
+    <p class="muted" style="margin:0 0 8px">Les formations de planteurs et de vendeurs et le recouvrement se remplissent tout seuls (S1 = du 1 au 7, S2 = 8 au 14, S3 = 15 au 21, S4 = 22 à la fin). Tu peux tout corriger.</p>
     <div class="scroll"><table style="font-size:13px"><thead><tr><th>Action</th><th>Objectif</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>Total</th><th>%</th></tr></thead><tbody>
     ${CV_LINES.map(L=>{ const x=D.lines[L.k];
       return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill" style="background:#0E7490;color:#fff">⚙ AUTO</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
@@ -2123,14 +2129,14 @@ function canevasCard(m){
     <div class="row mt"><label class="chk"><input type="checkbox" id="cvInv" ${D.inv?"checked":""}> Écarts d'inventaire (−5 %)</label><label class="chk"><input type="checkbox" id="cvRap" ${D.rap?"checked":""}> Rapports de synthèse incomplets (−5 %)</label></div>
     <div class="row mt"><div><label>Date de rédaction</label><input type="date" id="cvRed" min="${m}-01" max="${fdmFin(m)}" value="${esc(D.redac)}"></div><div class="muted" style="align-self:flex-end;padding-bottom:10px">entre le 01/${m.slice(5)} et le ${fr(fdmFin(m))}</div></div>
     <div class="stats" style="margin-top:10px"><div class="stat"><b>${pc(D.a)}</b><span>taux moyen terrain (a)</span></div><div class="stat"><b>${pc(D.total)}</b><span>taux général (a + b + c)</span></div><div class="stat"><b>${pc(D.comm).replace(",0 %"," %")}</b><span>taux de commission</span></div></div>
-    <div class="actions" style="margin-top:12px"><button class="btn" id="cvPdf">📤 Caneva d'activité (PDF)</button><button class="btn sec" id="cvXls">⬇ Excel</button></div>`:""}
+    <div class="actions" style="margin-top:12px"><button class="btn" id="cvSave" style="background:var(--gold);color:#0F172A">💾 Enregistrer le caneva</button><button class="btn" id="cvPdf">📤 Caneva d'activité (PDF)</button><button class="btn sec" id="cvXls">⬇ Excel</button></div>`:""}
   </div>`;
 }
 function bindCanevas(m){
   const tg=document.getElementById("cvTog"); if(!tg) return;
   tg.onclick=()=>{ cvOpen=!cvOpen; renderFinMois(); if(cvOpen) setTimeout(()=>{ const c=document.getElementById("cvCard"); c&&c.scrollIntoView({block:"start"}); },50); };
   if(!cvOpen) return;
-  const upd=fn=>{ const d=fdmDoc(m), cv=JSON.parse(JSON.stringify(d.canevas||{})); cv.obj=cv.obj||{}; cv.s=cv.s||{}; fn(cv); saveFdm({...d,canevas:cv}); };
+  const upd=(fn,redraw)=>{ const d=fdmDoc(m), cv=JSON.parse(JSON.stringify(d.canevas||{})); cv.obj=cv.obj||{}; cv.s=cv.s||{}; fn(cv); saveFdm({...d,canevas:cv},!redraw); };
   for(const L of CV_LINES){
     const o=document.getElementById("cvO_"+L.k); if(o) o.onchange=()=>upd(cv=>{ cv.obj[L.k]=o.value.trim(); });
     if(L.single){ const e=document.getElementById("cvS_"+L.k); if(e) e.onchange=()=>upd(cv=>{ cv.s[L.k]=e.value.trim(); }); }
@@ -2140,6 +2146,16 @@ function bindCanevas(m){
   $("#cvInv").onchange=e=>upd(cv=>{ cv.inv=e.target.checked; });
   $("#cvRap").onchange=e=>upd(cv=>{ cv.rap=e.target.checked; });
   $("#cvRed").onchange=e=>{ const v=e.target.value; if(v && (v<m+"-01" || v>fdmFin(m))){ toast(`La date de rédaction doit être entre le 01/${m.slice(5)} et le ${fr(fdmFin(m))}`); e.target.value=cvData(m).redac; return; } upd(cv=>{ cv.redac=v; }); };
+  const ca=document.getElementById("cvCA"); if(ca) ca.onchange=()=>{ const v=ca.value.trim(); upd(cv=>{ cv.obj.recouv=v===""?"":String(num(v)); }); };
+  // tout enregistrer d'un coup (au cas où une case n'a pas encore été validée)
+  $("#cvSave").onclick=()=>{ upd(cv=>{
+      for(const L of CV_LINES){ const o=document.getElementById("cvO_"+L.k); if(o) cv.obj[L.k]=o.value.trim();
+        const au=L.auto?cvAuto(m)[L.k]:null; // une case auto non modifiée reste automatique
+        const a=[0,1,2,3].map(i=>{ const e=document.getElementById(`cvS_${L.k}_${i}`); const v=e?e.value.trim():""; return au && v!=="" && num(v)===Math.round(au[i]) && !(Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k][i])) ? "" : v; });
+        if(a.some(x=>x!=="")) cv.s[L.k]=a; else if(L.auto) delete cv.s[L.k]; }
+      const c2=document.getElementById("cvCA"); if(c2) cv.obj.recouv=c2.value.trim()===""?"":String(num(c2.value));
+      cv.dateDocs=val("cvDocs"); cv.inv=$("#cvInv").checked; cv.rap=$("#cvRap").checked; const r=val("cvRed"); if(r && r>=m+"-01" && r<=fdmFin(m)) cv.redac=r; },true);
+    toast("Caneva de "+moisLabel(m).toLowerCase()+" enregistré ✓"); };
   $("#cvPdf").onclick=()=>exportCanevasPdf(m).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); });
   $("#cvXls").onclick=()=>exportCanevasXls(m);
 }
