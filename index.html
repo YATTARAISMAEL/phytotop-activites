@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b5e20">
+<meta name="theme-color" content="#0a5f5c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RAPHYTYA">
@@ -16,10 +16,10 @@
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/firebase.js"></script>
 <style>
-:root{--g:#2e7d32;--g2:#1b5e20;--gl:#e8f3e9;--bg:#f6f7f4;--card:#fff;--tx:#1d2420;--mut:#66706a;--bd:#dde3dc;--red:#c62828}
+:root{--g:#0e9c97;--g2:#0a5f5c;--gl:#e1f5f4;--gold:#c9a227;--gold2:#8a6d0f;--goldl:#fbf3d9;--bg:#f5f8f8;--card:#fff;--tx:#1c2626;--mut:#617070;--bd:#d6e4e3;--red:#c62828}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;background:var(--bg);color:var(--tx);font-size:15px}
-header{background:var(--g2);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 0;position:sticky;top:0;z-index:20}
+header{background:linear-gradient(135deg,#0a5f5c,#0e8a86);color:#fff;border-bottom:3px solid var(--gold);padding:calc(14px + env(safe-area-inset-top)) 16px 0;position:sticky;top:0;z-index:20}
 body{padding-bottom:env(safe-area-inset-bottom)}
 #installBar{display:none;background:#fff8e1;color:#5d4300;padding:10px 14px;font-size:14px;align-items:center;gap:10px;justify-content:space-between}
 #installBar.on{display:flex}
@@ -30,8 +30,8 @@ header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.5px}
 header p{margin:2px 0 10px;font-size:12.5px;opacity:.8}
 header .prof{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
 nav{display:flex;gap:2px;overflow-x:auto}
-nav button{flex:1;background:transparent;border:0;color:#cfe3d0;padding:10px 4px;font-size:12.5px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
-nav button.on{color:#fff;border-bottom-color:#a5d6a7}
+nav button{flex:1;background:transparent;border:0;color:#c9ecea;padding:10px 4px;font-size:12.5px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:#f3d98b;border-bottom-color:var(--gold)}
 main{max-width:860px;margin:0 auto;padding:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
@@ -40,10 +40,10 @@ main{max-width:860px;margin:0 auto;padding:14px}
 label{display:block;font-size:12.5px;color:var(--mut);margin:0 0 4px;font-weight:600}
 input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--bd);border-radius:9px;font-size:15px;background:#fff;color:var(--tx);font-family:inherit}
 textarea{min-height:64px;resize:vertical}
-input:focus,select:focus,textarea:focus{outline:2px solid #a5d6a7;border-color:var(--g)}
+input:focus,select:focus,textarea:focus{outline:2px solid #f0d277;border-color:var(--g)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--g);color:#fff;border:0;border-radius:9px;padding:10px 14px;font-size:14.5px;font-weight:600;cursor:pointer}
 .btn:active{transform:translateY(1px)}
-.btn.sec{background:var(--gl);color:var(--g2)}
+.btn.sec{background:var(--goldl);color:var(--gold2);border:1px solid #ecd78f}
 .btn.ghost{background:transparent;color:var(--g2);border:1px solid var(--bd)}
 .btn.danger{background:#fdecea;color:var(--red)}
 .btn.sm{padding:6px 10px;font-size:13px}
@@ -65,11 +65,11 @@ td.n{width:30px;color:var(--mut)}
 .rap{background:#fff3f0;border:1px solid #f5b7a8;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}.rap h3{margin:0 0 6px;font-size:15px;color:#b23b1e;display:flex;justify-content:space-between;align-items:center}.rap .it{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px dashed #f0cfc6}.rap .it span{flex:1}.rap .it button{white-space:nowrap}
 .banner{background:#fff8e1;border:1px solid #ffe082;color:#6d4c00;padding:10px 12px;border-radius:10px;font-size:13.5px;margin-bottom:12px}
 .stats{display:flex;gap:10px;flex-wrap:wrap}
-.stat{flex:1 1 110px;background:var(--gl);border-radius:10px;padding:10px 12px}
+.stat{flex:1 1 110px;background:var(--gl);border-radius:10px;padding:10px 12px;border-left:3px solid var(--gold)}
 .stat b{display:block;font-size:22px;color:var(--g2)}
 .stat span{font-size:12px;color:var(--mut)}
 .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-.head h2{margin:0;font-size:17px}
+.head h2{margin:0;font-size:17px;color:var(--g2)}
 h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;letter-spacing:.3px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .seg{display:flex;border:1px solid var(--bd);border-radius:9px;overflow:hidden}
@@ -98,6 +98,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 .phgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;border:1px solid var(--bd);cursor:pointer;display:block}
 .phview img{max-width:100%;max-height:65vh;display:block;margin:0 auto 10px;border-radius:8px}
 .hidden{display:none!important}
+@media(max-width:480px){.hidesm{display:none}}
 #printArea{display:none}
 @media print{
   body.printing>*:not(#printArea){display:none!important}
@@ -120,8 +121,8 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 #gate .sub{text-align:center;color:#66706a;font-size:13.5px;margin:0 0 16px}
 #gate .msg{font-size:13.5px;margin:10px 0 0;min-height:18px}
 #gate .msg.err{color:#c62828}
-#gate .msg.ok{color:#1b5e20}
-#gate .lnk{background:none;border:0;color:#1b5e20;font-weight:600;font-size:13.5px;padding:6px 0;cursor:pointer}
+#gate .msg.ok{color:#0a5f5c}
+#gate .lnk{background:none;border:0;color:#0a5f5c;font-weight:600;font-size:13.5px;padding:6px 0;cursor:pointer}
 #netBadge{display:none;background:#455a64;color:#fff;text-align:center;font-size:12.5px;padding:4px}
 #netBadge.on{display:block}
 </style>
@@ -149,7 +150,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 <header>
   <div class="top">
     <div class="brandbox"><img class="applogo" src="data:image/jpeg;base64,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" alt="RAPHYTYA"><div><h1>RAPHYTYA</h1><p>Rapport PhytoTop de Yattara — formations, visites, missions</p></div></div>
-    <div style="display:flex;gap:6px"><button class="prof" id="instBtn" style="display:none">📲 Installer</button><button class="prof" id="teamBtn">👥</button><button class="prof" id="profBtn">👤 Mon profil</button><button class="prof" id="outBtn" title="Se déconnecter" style="display:none">⏻ Déconnexion</button></div>
+    <div style="display:flex;gap:6px"><button class="prof" id="instBtn" style="display:none" title="Installer">📲<span class="hidesm"> Installer</span></button><button class="prof" id="teamBtn">👥</button><button class="prof" id="profBtn">👤 Mon profil</button><button class="prof" id="outBtn" title="Se déconnecter" style="display:none">⏻ Déconnexion</button></div>
   </div>
   <nav>
     <button data-tab="bilan" class="on">Tableau de bord</button>
@@ -1629,7 +1630,7 @@ const lastPrix = () => { const L=finmois.flatMap(x=>x.carb||[]).filter(d=>num(d.
 
 function renderFinMois(){
   const S=$("#tab-fdm"), doc=fdmDoc(fdmMonth), T=fdmTot(doc), so=fdmSolde(fdmMonth);
-  const col = T.ratio==null ? "var(--g2)" : T.ratio<1 ? "#2e7d32" : T.ratio<=2 ? "#9a6700" : "#c62828";
+  const col = T.ratio==null ? "var(--g2)" : T.ratio<1 ? "#0e9c97" : T.ratio<=2 ? "#9a6700" : "#c62828";
   S.innerHTML=`<div class="head"><h2>Fin de mois · caisse et ratio</h2></div>
   <div class="card"><label>Mois</label><input type="month" id="fdmMonth" value="${esc(fdmMonth)}">
     <div class="stats" style="margin-top:10px">
@@ -1641,7 +1642,6 @@ function renderFinMois(){
   </div>
   ${fdmSavedCard()}
   ${canevasCard(fdmMonth)}
-  ${soldesCard(fdmMonth)}
   <div class="card">
     <div class="head" style="margin-bottom:6px"><h2>💰 État de caisse</h2></div>
     <div class="row">
@@ -1651,7 +1651,8 @@ function renderFinMois(){
     </div>
     <p class="muted" style="margin:8px 0 0">${so.calc?`Calculé : ${so.auto?"report du mois précédent":"solde de début"} ${amt(so.debut)||0} + recouvré non versé ${amt(T.V)||0} − dépenses sur la caisse ${amt(T.D)||0}.`:"Mets le solde de début du mois pour qu'il soit calculé tout seul (il sera repris automatiquement le mois suivant)."}</p>
   </div>
-  ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
+  ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}
+  ${soldesCard(fdmMonth)}`;
   $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
   bindCanevas(fdmMonth); bindSoldes(fdmMonth); bindFdmSaved();
   const setField=(f,v)=>{ const d=fdmDoc(fdmMonth); saveFdm({...d,[f]:v.trim()}); };
@@ -1670,7 +1671,7 @@ function renderFinMois(){
       if(c.mois>fdmMonth){ hint.innerHTML=`<span class="muted">👥 ${esc(c.nom)} : suivi à partir de ${esc(moisLabel(c.mois).toLowerCase())}.</span>`; return; }
       const doc=fdmDoc(fdmMonth), old=fdmEdit?(doc[fdmOpen]||[]).find(x=>x.id===fdmEdit):null, oldAmt=old&&soMatch(old.lib,c.nom)?num(fdmOpen==="rec"?old.recouvre:old.montant):0;
       const avant=(soFin(fdmMonth,c)||0)+oldAmt, v=num(amF&&amF.value), apres=avant-v;
-      hint.innerHTML=`<div class="banner" style="margin:0;background:#e8f3e9;border-color:#a5d6a7;color:#1b5e20">👥 <b>${esc(c.nom)}</b> : solde ${fmtN(avant)} F${v?` → <b>${fmtN(apres)} F</b> après ce versement`:""}</div>`; };
+      hint.innerHTML=`<div class="banner" style="margin:0;background:#e1f5f4;border-color:#9fdcd8;color:#0a5f5c">👥 <b>${esc(c.nom)}</b> : solde ${fmtN(avant)} F${v?` → <b>${fmtN(apres)} F</b> après ce versement`:""}</div>`; };
     lib.addEventListener("input",up); if(amF) amF.addEventListener("input",up); up(); }
   const pr=document.getElementById("fdmF_prix"), mt=document.getElementById("fdmF_montant"), ql=document.getElementById("fdmQteL");
   if(pr&&mt&&ql){ const up=()=>{ const p=num(pr.value), m=num(mt.value); ql.textContent=p&&m?`≈ ${(m/p).toFixed(2).replace(".",",")} litres`:""; }; pr.oninput=up; mt.oninput=up; up(); }
@@ -1853,7 +1854,7 @@ async function exportFinMoisPdf(m){
   const rt=T.ratio==null?"":T.ratio.toFixed(2).replace(".",",")+" %";
   tbl({startY:y,head:[["RECOUVREMENT SUR BANQUE","MONTANT"]],body:[["Total versements espèces sur banque par les clients",fmtN(T.banq)],["Total chèques effectivement encaissés par PhytoTop",fmtN(T.chq)],[{content:"TOTAL RECOUVREMENT BANQUE DU MOIS (B)",styles:B},{content:fmtN(T.B),styles:B}],
       [{content:"TOTAL RECOUVREMENT ESPÈCES (A) + BANQUE (B) = (TR)",styles:B},{content:fmtN(T.TR),styles:B}],
-      [{content:"RATIO DE GESTION (R) = G x 100 / TR",styles:B},{content:rt+(T.ratio==null?"":"  —  "+ratioTxt(T.ratio).toUpperCase()),styles:{...B,textColor:T.ratio==null?0:T.ratio<1?[0,110,0]:T.ratio<=2?[150,90,0]:[190,0,0]}}]],
+      [{content:"RATIO DE GESTION (R) = G x 100 / TR",styles:B},{content:rt+(T.ratio==null?"":"  —  "+ratioTxt(T.ratio).toUpperCase()),styles:{...B,textColor:T.ratio==null?0:T.ratio<1?[0,128,124]:T.ratio<=2?[150,90,0]:[190,0,0]}}]],
     columnStyles:{0:{cellWidth:125},1:R2}});
   y=doc.lastAutoTable.finalY+4; doc.setFont("times","bold"); doc.setFontSize(10);
   ["R < 1 %  =  TRÈS BONNE GESTION","1 % < R < 2 %  =  GESTION BONNE","R > 2 %  =  GESTION FAIBLE"].forEach((t,i)=>doc.text("•  "+t,L+2,y+3+i*5)); y+=19;
@@ -1896,7 +1897,7 @@ function bilanAnnee(y){
   const uniq=new Set(formations.flatMap(f=>(f.participants||[]).filter(p=>(p.date||"").startsWith(y)).map(personKey))).size;
   return {rows,tot,uniq};
 }
-const ratioCol = r => r==null ? "var(--mut)" : r<1 ? "#2e7d32" : r<=2 ? "#9a6700" : "#c62828";
+const ratioCol = r => r==null ? "var(--mut)" : r<1 ? "#0e9c97" : r<=2 ? "#9a6700" : "#c62828";
 const pct = r => r==null ? "—" : r.toFixed(2).replace(".",",")+" %";
 function renderBilan(){
   const S=$("#tab-bilan"), years=[...new Set([String(new Date().getFullYear()),...formations.map(f=>(f.date||"").slice(0,4)),...finmois.map(x=>x.id.slice(0,4)),...missions.map(x=>(x.depart||"").slice(0,4))].filter(Boolean))].sort().reverse();
@@ -1918,7 +1919,7 @@ function renderBilan(){
   </div>
   <div class="card"><div class="head"><h2>Ratio de gestion par mois</h2></div>
     <div style="display:flex;align-items:flex-end;gap:4px;height:130px;border-bottom:1px solid var(--bd);position:relative">
-      ${[1,2].map(l=>`<div style="position:absolute;left:0;right:0;bottom:${l/mx*120}px;border-top:1px dashed ${l===1?"#2e7d32":"#c62828"};opacity:.6"><span class="muted" style="font-size:10px;position:absolute;right:0;top:-13px">${l} %</span></div>`).join("")}
+      ${[1,2].map(l=>`<div style="position:absolute;left:0;right:0;bottom:${l/mx*120}px;border-top:1px dashed ${l===1?"#0e9c97":"#c62828"};opacity:.6"><span class="muted" style="font-size:10px;position:absolute;right:0;top:-13px">${l} %</span></div>`).join("")}
       ${rows.map(r=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">${r.ratio!=null?`<span style="font-size:9.5px;color:${ratioCol(r.ratio)};font-weight:700">${r.ratio.toFixed(1).replace(".",",")}</span><div style="width:70%;background:${ratioCol(r.ratio)};height:${Math.max(2,r.ratio/mx*120)}px;border-radius:3px 3px 0 0"></div>`:""}</div>`).join("")}
     </div>
     <div style="display:flex;gap:4px">${rows.map(r=>`<div style="flex:1;text-align:center;font-size:10.5px;color:var(--mut)">${MOIS_FR[+r.m.slice(5)-1].slice(0,3).toLowerCase()}</div>`).join("")}</div>
@@ -1940,7 +1941,7 @@ async function exportBilanPdf(y){
   const k=pdfKit("landscape"), {doc,W,H}=k, L=14, R=W-14, p=profil||{}, {rows,tot,uniq}=bilanAnnee(y);
   k.brand(); doc.setTextColor(0); doc.setFont("times","bold"); doc.setFontSize(15); doc.text(`BILAN ANNUEL ${y}`,W/2,16,{align:"center"});
   doc.setFontSize(11); doc.text("Commercial : "+(p.nom||"").toUpperCase(),L,28); if(p.zone) doc.text("Zone : "+p.zone,R,28,{align:"right"});
-  const B={fontStyle:"bold"}, rc=r=>({content:pct(r),styles:{...B,textColor:r==null?0:r<1?[0,110,0]:r<=2?[150,90,0]:[190,0,0]}});
+  const B={fontStyle:"bold"}, rc=r=>({content:pct(r),styles:{...B,textColor:r==null?0:r<1?[0,128,124]:r<=2?[150,90,0]:[190,0,0]}});
   doc.autoTable({startY:33,theme:"grid",margin:{left:L,right:L},styles:{font:"times",fontSize:10.5,textColor:0,lineColor:[0,0,0],lineWidth:.35,cellPadding:1.8,halign:"right"},
     headStyles:{fillColor:[225,225,225],textColor:0,fontStyle:"bold",lineColor:[0,0,0],lineWidth:.35,halign:"center"},
     head:[["Mois","Formations / réunions","Présences","Visites","Missions","Dépenses missions","Dépenses zone (G)","Total recouvré (TR)","Ratio"]],
@@ -2052,12 +2053,12 @@ function canevasCard(m){
   const D=cvData(m), cv=fdmDoc(m).canevas||{};
   const inp=(id,v,w,extra="")=>`<input id="${id}" inputmode="decimal" value="${esc(v)}" style="padding:7px 6px;width:${w}px" ${extra}>`;
   return `<div class="card" id="cvCard">
-    <div class="head" style="margin-bottom:${cvOpen?10:0}px;cursor:pointer" id="cvTog"><h2>📋 Caneva d'activité du mois</h2><span class="muted"><b style="color:${D.total>=0.95?"#2e7d32":D.total>=0.8?"#9a6700":"#c62828"}">${pc(D.total)}</b> ${cvOpen?"▲":"▼"}</span></div>
-    <div class="banner" style="margin:${cvOpen?0:10}px 0 ${cvOpen?10:0}px;background:#e8f3e9;border-color:#a5d6a7;color:#1b5e20">⚙ Rempli automatiquement depuis tes formations : <b>${D.lines.plant.real}</b> planteur(s) / encadreur(s) formé(s) et <b>${D.lines.vend.real}</b> vendeur(s) de revendeurs formé(s) en ${esc(moisLabel(m).toLowerCase())}, recouvrement <b>${fmtN(D.lines.recouv.real)}</b> F.</div>
+    <div class="head" style="margin-bottom:${cvOpen?10:0}px;cursor:pointer" id="cvTog"><h2>📋 Caneva d'activité du mois</h2><span class="muted"><b style="color:${D.total>=0.95?"#0e9c97":D.total>=0.8?"#9a6700":"#c62828"}">${pc(D.total)}</b> ${cvOpen?"▲":"▼"}</span></div>
+    <div class="banner" style="margin:${cvOpen?0:10}px 0 ${cvOpen?10:0}px;background:#e1f5f4;border-color:#9fdcd8;color:#0a5f5c">⚙ Rempli automatiquement depuis tes formations : <b>${D.lines.plant.real}</b> planteur(s) / encadreur(s) formé(s) et <b>${D.lines.vend.real}</b> vendeur(s) de revendeurs formé(s) en ${esc(moisLabel(m).toLowerCase())}, recouvrement <b>${fmtN(D.lines.recouv.real)}</b> F.</div>
     ${cvOpen?`<p class="muted" style="margin:0 0 8px">Les formations de planteurs et de vendeurs et le recouvrement se remplissent tout seuls (S1 = du 1 au 7, S2 = 8 au 14, S3 = 15 au 21, S4 = 22 à la fin). Tu peux tout corriger.</p>
     <div class="scroll"><table style="font-size:13px"><thead><tr><th>Action</th><th>Objectif</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>Total</th><th>%</th></tr></thead><tbody>
     ${CV_LINES.map(L=>{ const x=D.lines[L.k];
-      return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill" style="background:#2e7d32;color:#fff">⚙ AUTO</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
+      return `<tr><td style="min-width:150px">${esc(L.t)}${L.auto?' <span class="pill" style="background:#0e9c97;color:#fff">⚙ AUTO</span>':""}</td><td>${inp("cvO_"+L.k,x.objRaw,L.k==="recouv"?110:52,L.k==="recouv"?'placeholder="CA à recouvrer"':"")}</td>
         ${L.single?`<td colspan="4">${inp("cvS_"+L.k,cv.s&&hasVal(cv.s[L.k])?cv.s[L.k]:(L.k==="recouv"?x.real:""),110)}</td>`:[0,1,2,3].map(i=>`<td>${inp(`cvS_${L.k}_${i}`,(cv.s&&cv.s[L.k]!=null&&!Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k]))?(i?"0":cv.s[L.k]):(cv.s&&Array.isArray(cv.s[L.k])&&hasVal(cv.s[L.k][i]))?cv.s[L.k][i]:(L.auto?x.s[i]:""),L.money?90:40)}</td>`).join("")}
         <td style="text-align:right;font-weight:700">${L.money?fmtN(x.real):x.real}</td><td style="text-align:right;font-weight:700">${pc(x.pct)}</td></tr>`; }).join("")}
     <tr><td>Date d'arrivée des documents administratifs au siège</td><td colspan="5"><input type="date" id="cvDocs" value="${esc(D.dateDocs)}" style="padding:7px 6px"> <span class="muted">avant le ${fr(D.lim)} = 100 %</span></td><td></td><td style="text-align:right;font-weight:700">${pc(D.docs)}</td></tr>
@@ -2123,7 +2124,7 @@ async function exportCanevasPdf(m){
     [{content:"TAUX MOYEN D'ACTIVITÉS TERRAIN RÉALISÉES DANS LE MOIS (a)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.a),styles:{...B,fillColor:[230,230,230]}}],
     [{content:"ACTIVITÉS ADMINISTRATIVES",rowSpan:2,styles:B},{content:"Inventaire stock physique / écarts",styles:{halign:"left"}},{content:"déduction = -5 %",colSpan:6},"(b)",{content:pc(D.b),styles:B}],
     [{content:"Rapports de synthèse incomplets",styles:{halign:"left"}},{content:"déduction = -5 %",colSpan:6},"(c)",{content:pc(D.c),styles:B}],
-    [{content:"TAUX GÉNÉRAL D'ACTIVITÉS RÉALISÉES DANS LE MOIS (a + b + c)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.total),styles:{...B,fillColor:[230,230,230],textColor:D.total>=0.95?[0,110,0]:D.total>=0.8?[150,90,0]:[190,0,0]}}]];
+    [{content:"TAUX GÉNÉRAL D'ACTIVITÉS RÉALISÉES DANS LE MOIS (a + b + c)",colSpan:9,styles:{...B,halign:"right"}},{content:pc(D.total),styles:{...B,fillColor:[230,230,230],textColor:D.total>=0.95?[0,128,124]:D.total>=0.8?[150,90,0]:[190,0,0]}}]];
   doc.autoTable({startY:31,theme:"grid",margin:{left:L,right:L},styles:st,headStyles:{...st,fillColor:[225,225,225],fontStyle:"bold"},
     head:[[{content:"ACTIVITÉS",rowSpan:2},{content:"ACTION À MENER",rowSpan:2},{content:"PRODUITS",rowSpan:2},{content:"PÉRIODE D'ACTIVITÉ",colSpan:7}],["OBJECTIF DU MOIS","RÉALISÉ Sem. 1","RÉALISÉ Sem. 2","RÉALISÉ Sem. 3","RÉALISÉ Sem. 4","RÉALISÉ MOIS","% RÉAL. MOIS"]],
     body,
@@ -2131,7 +2132,7 @@ async function exportCanevasPdf(m){
   let y=doc.lastAutoTable.finalY+4;
   doc.autoTable({startY:y,theme:"grid",margin:{left:R-70},tableWidth:70,styles:{...st,fontSize:8.5},headStyles:{...st,fontSize:8.5,fillColor:[225,225,225],fontStyle:"bold"},
     head:[[{content:"TAUX DE COMMISSION",colSpan:2}],["Taux d'activité","Taux comm."]],body:[["95 à 100 %","1,20 %"],["80 à 94 %","0,70 %"],["moins de 80 %","0,50 %"]],
-    didParseCell:h=>{ if(h.section==="body" && h.row.index===(D.comm===0.012?0:D.comm===0.007?1:2)){ h.cell.styles.fontStyle="bold"; h.cell.styles.fillColor=[235,245,235]; } }});
+    didParseCell:h=>{ if(h.section==="body" && h.row.index===(D.comm===0.012?0:D.comm===0.007?1:2)){ h.cell.styles.fontStyle="bold"; h.cell.styles.fillColor=[224,245,244]; } }});
   doc.setFont("times","normal"); doc.setFontSize(8.5);
   ["NB : l'évaluation des activités administratives est faite par la Direction Générale selon le barème :","1- Documents administratifs transmis dans le délai = 100 % / après le délai = 0 %",
    "2- Inventaire physique : écarts > 3 unités de vente sur l'ensemble du stock = -5 % sur la moyenne","3- Rapports de synthèse incomplets = -5 % sur la moyenne"].forEach((t,i)=>doc.text(t,L,y+4+i*4.5));
@@ -2148,7 +2149,7 @@ function fdmSavedCard(){
   const L=[...finmois].filter(d=>FDM_SECS.some(s=>(d[s.k]||[]).length)||hasVal(d.soldeDebut)||hasVal(d.soldeManuel)||d.canevas||(d.soldes||[]).length).sort((a,b)=>b.id.localeCompare(a.id));
   return `<div class="card"><div class="head"><h2>📁 Mois déjà saisis</h2></div>
     ${L.length?`<div class="scroll"><table><tbody>${L.map(d=>{ const T=fdmTot(d), n=FDM_SECS.reduce((s,x)=>s+(d[x.k]||[]).length,0);
-      return `<tr${d.id===fdmMonth?' style="background:#e8f3e9"':""}><td><b>${esc(moisLabel(d.id))}</b>${d.envoyeLe?' <span class="pill">✓ envoyé</span>':""}<div class="muted">${n} ligne(s) · ratio <b style="color:${ratioCol(T.ratio)}">${pct(T.ratio)}</b></div></td>
+      return `<tr${d.id===fdmMonth?' style="background:#e1f5f4"':""}><td><b>${esc(moisLabel(d.id))}</b>${d.envoyeLe?' <span class="pill">✓ envoyé</span>':""}<div class="muted">${n} ligne(s) · ratio <b style="color:${ratioCol(T.ratio)}">${pct(T.ratio)}</b></div></td>
         <td style="white-space:nowrap;text-align:right"><button class="btn sm" data-fdmgo="${esc(d.id)}">✏ Modifier</button> <button class="btn ghost sm" data-fdmpdf="${esc(d.id)}">📤</button></td></tr>`; }).join("")}</tbody></table></div>`
       :`<div class="muted">Aucun mois saisi pour l'instant.</div>`}
     <div class="actions" style="margin-top:10px"><label class="btn ghost sm" style="cursor:pointer">📥 Importer un fichier Excel de fin de mois<input type="file" id="fdmImp" accept=".xlsx,.xls" style="display:none"></label></div>
@@ -2228,11 +2229,11 @@ function soldesCard(m){
     ${soOpen?`
     ${L.length?`<p class="muted" style="margin:0 0 8px">Solde de fin ${esc(moisLabel(m).toLowerCase())} = solde du début du mois − versements du client trouvés dans ta fin de mois (recouvrements espèces, versements banque, chèques au nom du client).</p>
     <div class="scroll"><table style="font-size:13px"><thead><tr><th>Client</th><th style="text-align:right">Début du mois</th><th style="text-align:right">Versements</th><th style="text-align:right">Solde client</th><th>Comptabilité</th><th>Observation</th><th style="text-align:right">Différence</th></tr></thead><tbody>
-      ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b></td><td style="text-align:right">${x.debut==null?"":fmtN(x.debut)}</td><td style="text-align:right;color:#2e7d32">${x.vers?"− "+fmtN(x.vers):""}</td>
+      ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b></td><td style="text-align:right">${x.debut==null?"":fmtN(x.debut)}</td><td style="text-align:right;color:#0e9c97">${x.vers?"− "+fmtN(x.vers):""}</td>
         <td style="text-align:right">${inp("soF_"+x.c.id,x.corrige?soRow(m,x.c).solde:(x.fin==null?"":Math.round(x.fin)),110)}${x.corrige?`<div class="muted" style="font-size:11px">corrigé à la main</div>`:""}</td>
         <td>${inp("soK_"+x.c.id,x.compta==null?"":x.compta,110,"compta")}</td><td><input id="soO_${x.c.id}" value="${esc(x.obs)}" style="padding:7px 6px;min-width:120px"></td>
         <td style="text-align:right;color:${x.diff?"#c62828":"inherit"}">${x.diff==null?"":fmtN(x.diff)}</td></tr>`).join("")}
-      <tr style="font-weight:700"><td>TOTAL</td><td></td><td style="text-align:right;color:#2e7d32">${L.some(x=>x.vers)?"− "+fmtN(L.reduce((s,x)=>s+x.vers,0)):""}</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr>
+      <tr style="font-weight:700"><td>TOTAL</td><td></td><td style="text-align:right;color:#0e9c97">${L.some(x=>x.vers)?"− "+fmtN(L.reduce((s,x)=>s+x.vers,0)):""}</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr>
     </tbody></table></div>
     <p class="muted" style="margin:6px 0 0">Pour corriger un solde à la main, change le chiffre : les mois suivants partiront de ta correction. Efface-le pour revenir au calcul.</p>
     <div class="actions" style="margin-top:12px"><button class="btn" id="soPdf">📤 Suivi de solde client (PDF)</button><button class="btn sec" id="soXls">⬇ Excel</button></div>`
@@ -2483,7 +2484,7 @@ function fname(list,m,s,ext){
   if(list.length===1&&m==="par"){ const f=list[0]; return `Rapport_${(f.localite||"").replace(/[^\p{L}\d\-]+/gu,"_")}_${f.date}_au_${f.fin}.${ext}`; }
   return `Activites_${m==="recap"?"recap":m==="uniq"?"personnes":"rapports"}_${s.du||""}_${s.au||""}.${ext}`;
 }
-const GREEN=[46,125,50];
+const GREEN=[14,156,151];
 function pdfKit(orientation="portrait"){
   const { jsPDF } = window.jspdf;
   const doc=new jsPDF({unit:"mm",format:"a4",orientation});
