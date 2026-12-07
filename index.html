@@ -1663,6 +1663,15 @@ function renderFinMois(){
   S.querySelectorAll("[data-fdmed]").forEach(b=>b.onclick=()=>{ fdmEdit=b.dataset.fdmed; renderFinMois(); const el=document.getElementById("fdmF_date"); if(el) el.scrollIntoView({block:"center"}); });
   S.querySelectorAll("[data-fdmdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette ligne ?")) return; const d=fdmDoc(fdmMonth), k=fdmOpen; if(fdmEdit===b.dataset.fdmdel) fdmEdit=null; saveFdm({...d,[k]:(d[k]||[]).filter(x=>x.id!==b.dataset.fdmdel)}); });
   const cx=document.getElementById("fdmCancel"); if(cx) cx.onclick=()=>{ fdmEdit=null; renderFinMois(); };
+  const hint=document.getElementById("fdmSoHint");
+  if(hint){ const lib=document.getElementById("fdmF_lib"), amF=document.getElementById(fdmOpen==="rec"?"fdmF_recouvre":"fdmF_montant");
+    const up=()=>{ const c=soClients().find(x=>soMatch(lib.value,x.nom));
+      if(!c){ hint.innerHTML=soClients().length&&lib.value.trim().length>=3?`<span class="muted">Client hors suivi de solde.</span>`:""; return; }
+      if(c.mois>fdmMonth){ hint.innerHTML=`<span class="muted">👥 ${esc(c.nom)} : suivi à partir de ${esc(moisLabel(c.mois).toLowerCase())}.</span>`; return; }
+      const doc=fdmDoc(fdmMonth), old=fdmEdit?(doc[fdmOpen]||[]).find(x=>x.id===fdmEdit):null, oldAmt=old&&soMatch(old.lib,c.nom)?num(fdmOpen==="rec"?old.recouvre:old.montant):0;
+      const avant=(soFin(fdmMonth,c)||0)+oldAmt, v=num(amF&&amF.value), apres=avant-v;
+      hint.innerHTML=`<div class="banner" style="margin:0;background:#e8f3e9;border-color:#a5d6a7;color:#1b5e20">👥 <b>${esc(c.nom)}</b> : solde ${fmtN(avant)} F${v?` → <b>${fmtN(apres)} F</b> après ce versement`:""}</div>`; };
+    lib.addEventListener("input",up); if(amF) amF.addEventListener("input",up); up(); }
   const pr=document.getElementById("fdmF_prix"), mt=document.getElementById("fdmF_montant"), ql=document.getElementById("fdmQteL");
   if(pr&&mt&&ql){ const up=()=>{ const p=num(pr.value), m=num(mt.value); ql.textContent=p&&m?`≈ ${(m/p).toFixed(2).replace(".",",")} litres`:""; }; pr.oninput=up; mt.oninput=up; up(); }
   const add=document.getElementById("fdmAdd"); if(add) add.onclick=()=>{
@@ -1676,7 +1685,9 @@ function renderFinMois(){
     else if(!num(line.montant)) return toast("Mets le montant");
     if(old) L[L.indexOf(old)]=line; else L.push(line);
     for(const [f] of sec.f){ const el=document.getElementById("fdmF_"+f); if(el && !["date","type","prix"].includes(f)) el.value=""; }
-    fdmEdit=null; saveFdm({...d,[sec.k]:L}); toast(old?"Ligne modifiée ✓":"Ligne ajoutée ✓");
+    fdmEdit=null; saveFdm({...d,[sec.k]:L});
+    const sc=["rec","banq","chq"].includes(sec.k)?soClients().find(c=>soMatch(line.lib,c.nom)&&c.mois<=fdmMonth):null;
+    toast(sc?`Solde de ${sc.nom} mis à jour : ${fmtN(soFin(fdmMonth,sc))} F ✓`:(old?"Ligne modifiée ✓":"Ligne ajoutée ✓"));
     const el=document.getElementById("fdmF_date"); if(el) el.focus();
   };
 }
@@ -1688,7 +1699,8 @@ function fdmSection(sec,doc){
   const input=([f,t,ty])=>{ const v=E?(E[f]??""):(def[f]??""), ph=f==="verse"?"Vide = tout versé":"";
     return `<div><label>${t}</label><input id="fdmF_${f}" ${ty==="date"?`type="date" min="${fdmMonth}-01" max="${fdmFin(fdmMonth)}"`:ty==="num"?'inputmode="decimal"':""} ${f==="type"?'list="carbList2"':f==="lib"&&["rec","banq","chq"].includes(sec.k)?'list="soCliList"':""} value="${esc(v)}" placeholder="${ph}"></div>`; };
   const line=d=>{ const m=sec.k==="rec"?`${amt(d.recouvre)} <span class="muted">/ versé ${amt(fdmVerse(d))||0}</span>`:amt(d.montant);
-    const extra=sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:"");
+    const sc=["rec","banq","chq"].includes(sec.k)?soClients().find(c=>soMatch(d.lib,c.nom)):null, sf=sc?soFin(fdmMonth,sc):null;
+    const extra=(sc&&sf!=null?` · 👥 ${esc(sc.nom)} : solde fin de mois ${fmtN(sf)} F`:"")+(sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:""));
     return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap"><button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button></td></tr>`; };
   return `<div class="card" id="fdmSec_${sec.k}">
     <div class="head" style="margin-bottom:${open?10:0}px;cursor:pointer" data-fdmtog="${sec.k}"><h2>${sec.t}</h2><span class="muted"><b style="color:var(--g2)">${amt(tot)||0}</b> · ${L.length} ligne(s) ${open?"▲":"▼"}</span></div>
@@ -1698,6 +1710,7 @@ function fdmSection(sec,doc){
       <div class="row">${sec.f.slice(0,2).map(input).join("")}</div>
       <div class="row mt">${sec.f.slice(2).map(input).join("")}</div>
       ${sec.k==="carb"?`<div class="muted" id="fdmQteL" style="margin-top:6px"></div>`:""}
+      ${["rec","banq","chq"].includes(sec.k)?`<div id="fdmSoHint" style="margin-top:8px"></div>`:""}
       <div class="actions" style="margin-top:10px"><button class="btn" id="fdmAdd">${E?"✓ Enregistrer la ligne":"+ Ajouter la ligne"}</button>${E?`<button class="btn ghost" id="fdmCancel">Annuler</button>`:""}</div>
       ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(line).join("")}</tbody></table></div>`:`<div class="muted" style="margin-top:10px">Aucune ligne ce mois-ci.</div>`}`:""}
   </div>`;
