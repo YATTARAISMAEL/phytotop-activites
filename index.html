@@ -1641,6 +1641,7 @@ function renderFinMois(){
   </div>
   ${fdmSavedCard()}
   ${canevasCard(fdmMonth)}
+  ${soldesCard(fdmMonth)}
   <div class="card">
     <div class="head" style="margin-bottom:6px"><h2>💰 État de caisse</h2></div>
     <div class="row">
@@ -1652,7 +1653,7 @@ function renderFinMois(){
   </div>
   ${FDM_SECS.map(sec=>fdmSection(sec,doc)).join("")}`;
   $("#fdmMonth").onchange=e=>{ if(e.target.value){ fdmMonth=e.target.value; fdmEdit=null; renderFinMois(); } };
-  bindCanevas(fdmMonth); bindFdmSaved();
+  bindCanevas(fdmMonth); bindSoldes(fdmMonth); bindFdmSaved();
   const setField=(f,v)=>{ const d=fdmDoc(fdmMonth); saveFdm({...d,[f]:v.trim()}); };
   $("#fdmDeb").onchange=e=>setField("soldeDebut",e.target.value);
   const man=document.getElementById("fdmMan"); if(man) man.onchange=e=>setField("soldeManuel",e.target.value);
@@ -2130,7 +2131,7 @@ async function exportCanevasPdf(m){
 
 // ----- Mois déjà saisis + import d'un fichier Excel de fin de mois -----
 function fdmSavedCard(){
-  const L=[...finmois].filter(d=>FDM_SECS.some(s=>(d[s.k]||[]).length)||hasVal(d.soldeDebut)||hasVal(d.soldeManuel)||d.canevas).sort((a,b)=>b.id.localeCompare(a.id));
+  const L=[...finmois].filter(d=>FDM_SECS.some(s=>(d[s.k]||[]).length)||hasVal(d.soldeDebut)||hasVal(d.soldeManuel)||d.canevas||(d.soldes||[]).length).sort((a,b)=>b.id.localeCompare(a.id));
   return `<div class="card"><div class="head"><h2>📁 Mois déjà saisis</h2></div>
     ${L.length?`<div class="scroll"><table><tbody>${L.map(d=>{ const T=fdmTot(d), n=FDM_SECS.reduce((s,x)=>s+(d[x.k]||[]).length,0);
       return `<tr${d.id===fdmMonth?' style="background:#e8f3e9"':""}><td><b>${esc(moisLabel(d.id))}</b>${d.envoyeLe?' <span class="pill">✓ envoyé</span>':""}<div class="muted">${n} ligne(s) · ratio <b style="color:${ratioCol(T.ratio)}">${pct(T.ratio)}</b></div></td>
@@ -2180,6 +2181,88 @@ async function importFinMoisXls(file){
   if(!await askConfirm(`Importer ${nb} ligne(s) dans ${moisLabel(best).toLowerCase()} ?${had?" Les lignes déjà saisies pour ce mois seront remplacées.":""}`,"Importer")) return;
   saveFdm({...fdmDoc(best),...out}); fdmMonth=best; fdmOpen=null; fdmEdit=null; renderFinMois(); window.scrollTo(0,0);
   toast(`Fin de mois de ${moisLabel(best).toLowerCase()} importée ✓ — tu peux la modifier`);
+}
+
+// ================= SUIVI DE SOLDE CLIENT (fin de mois) =================
+let soOpen=false, soEdit=null;
+const soList = m => [...(fdmDoc(m).soldes||[])];
+const soDiff = c => hasVal(c.compta) ? num(c.solde)-num(c.compta) : null;
+function soldesCard(m){
+  const L=soList(m), tot=L.reduce((s,c)=>s+num(c.solde),0), E=soEdit?L.find(x=>x.id===soEdit):null;
+  const prev=finmois.filter(x=>x.id<m&&(x.soldes||[]).length).sort((a,b)=>b.id.localeCompare(a.id))[0];
+  return `<div class="card" id="soCard">
+    <div class="head" style="margin-bottom:${soOpen?10:0}px;cursor:pointer" id="soTog"><h2>👥 Suivi de solde client</h2><span class="muted"><b style="color:#c62828">${fmtN(tot)}</b> · ${L.length} client(s) ${soOpen?"▲":"▼"}</span></div>
+    ${soOpen?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de ${esc(E.client)}</div>`:""}
+      <div class="row"><div><label>Client</label><input id="soC" list="soClients" value="${esc(E?E.client:"")}" placeholder="Nom du client"></div><div><label>Solde client (FCFA)</label><input id="soS" inputmode="decimal" value="${esc(E?E.solde:"")}"></div></div>
+      <datalist id="soClients">${[...new Set(finmois.flatMap(x=>(x.soldes||[]).map(c=>c.client)).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+      <div class="row mt"><div><label>Comptabilité (facultatif)</label><input id="soK" inputmode="decimal" value="${esc(E?E.compta||"":"")}" placeholder="Vide = rempli par la comptabilité"></div><div><label>Observation</label><input id="soO" value="${esc(E?E.obs||"":"")}"></div></div>
+      <div class="actions" style="margin-top:10px"><button class="btn" id="soAdd">${E?"✓ Enregistrer":"+ Ajouter le client"}</button>${E?`<button class="btn ghost" id="soCancel">Annuler</button>`:""}
+        ${!L.length&&prev?`<button class="btn sec" id="soPrev">↻ Reprendre les clients de ${esc(moisLabel(prev.id).toLowerCase())}</button>`:""}</div>
+      ${L.length?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Client</th><th style="text-align:right">Solde</th><th style="text-align:right">Compta</th><th style="text-align:right">Diff.</th><th></th></tr></thead><tbody>${L.map(c=>{ const d=soDiff(c);
+        return `<tr${E&&E.id===c.id?' style="background:#fff8e1"':""}><td>${esc(c.client)}${c.obs?`<div class="muted">${esc(c.obs)}</div>`:""}</td><td style="text-align:right;font-weight:700">${fmtN(c.solde)}</td><td style="text-align:right">${hasVal(c.compta)?fmtN(c.compta):""}</td><td style="text-align:right;color:${d?"#c62828":"inherit"}">${d==null?"":fmtN(d)}</td>
+          <td style="white-space:nowrap"><button class="btn ghost sm" data-soed="${esc(c.id)}">✏</button> <button class="btn ghost sm" data-sodel="${esc(c.id)}">🗑</button></td></tr>`; }).join("")}
+        <tr style="font-weight:700"><td>TOTAL</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr></tbody></table></div>
+      <div class="actions" style="margin-top:12px"><button class="btn" id="soPdf">📤 Suivi de solde client (PDF)</button><button class="btn sec" id="soXls">⬇ Excel</button></div>`:`<div class="muted" style="margin-top:10px">Aucun client pour ce mois.</div>`}`:""}
+  </div>`;
+}
+function bindSoldes(m){
+  const tg=document.getElementById("soTog"); if(!tg) return;
+  tg.onclick=()=>{ soOpen=!soOpen; soEdit=null; renderFinMois(); if(soOpen) setTimeout(()=>{ const c=document.getElementById("soCard"); c&&c.scrollIntoView({block:"start"}); },50); };
+  if(!soOpen) return;
+  const save=L=>{ const d=fdmDoc(m); saveFdm({...d,soldes:L}); };
+  $("#soAdd").onclick=()=>{ const client=val("soC").toUpperCase(), solde=val("soS"); if(!client) return toast("Mets le nom du client"); if(!hasVal(solde)) return toast("Mets le solde du client");
+    const L=soList(m), old=soEdit?L.find(x=>x.id===soEdit):null;
+    if(!old && L.some(x=>norm(x.client)===norm(client))) return toast("Ce client est déjà dans la liste : touche ✏ pour le modifier");
+    const c={id:old?old.id:uid("c"),client,solde:String(num(solde)),compta:hasVal(val("soK"))?String(num(val("soK"))):"",obs:val("soO")};
+    if(old) L[L.indexOf(old)]=c; else L.push(c);
+    ["soC","soS","soK","soO"].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=""; });
+    soEdit=null; save(L); toast(old?"Client modifié ✓":"Client ajouté ✓"); };
+  const cx=document.getElementById("soCancel"); if(cx) cx.onclick=()=>{ soEdit=null; renderFinMois(); };
+  const pv=document.getElementById("soPrev"); if(pv) pv.onclick=()=>{ const p=finmois.filter(x=>x.id<m&&(x.soldes||[]).length).sort((a,b)=>b.id.localeCompare(a.id))[0];
+    save(p.soldes.map(c=>({id:uid("c"),client:c.client,solde:c.solde,compta:"",obs:""}))); toast("Clients repris : mets à jour leurs soldes avec ✏"); };
+  document.querySelectorAll("[data-soed]").forEach(b=>b.onclick=()=>{ soEdit=b.dataset.soed; renderFinMois(); const e=document.getElementById("soS"); if(e) e.scrollIntoView({block:"center"}); });
+  document.querySelectorAll("[data-sodel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Retirer ce client de la liste ?")) return; if(soEdit===b.dataset.sodel) soEdit=null; save(soList(m).filter(x=>x.id!==b.dataset.sodel)); });
+  const pd=document.getElementById("soPdf"); if(pd) pd.onclick=()=>exportSoldesPdf(m).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); });
+  const xl=document.getElementById("soXls"); if(xl) xl.onclick=()=>exportSoldesXls(m);
+}
+const soTitle = m => "SUIVI DE SOLDE CLIENT DE FIN "+moisLabel(m);
+async function exportSoldesPdf(m){
+  await refreshSig();
+  const k=pdfKit("landscape"), {doc,W,H}=k, L=18, R=W-18, p=profil||{}, list=soList(m), tot=list.reduce((s,c)=>s+num(c.solde),0);
+  k.brand(); doc.setTextColor(0);
+  doc.setDrawColor(200,0,0); doc.setLineWidth(.5); doc.rect(L,22,R-L,15); doc.setDrawColor(0);
+  doc.setFont("times","bold"); doc.setFontSize(17); doc.text(soTitle(m),W/2,32,{align:"center"});
+  doc.setTextColor(200,0,0); doc.setFontSize(18); doc.text(fmtN(tot),R-3,47,{align:"right"}); doc.setTextColor(0);
+  const st={font:"times",fontSize:11,textColor:0,lineColor:[0,0,0],lineWidth:.4,cellPadding:3,valign:"middle",minCellHeight:11};
+  doc.autoTable({startY:51,theme:"grid",margin:{left:L,right:L},styles:st,headStyles:{...st,fillColor:[244,242,247],halign:"center",fontStyle:"normal",minCellHeight:15},
+    head:[["CLIENTS",{content:"SOLDE CLIENT",styles:{fontStyle:"bold"}},"COMPTABILITE","DIFFERENCE","OBSERVATION"]],
+    body:list.map(c=>{ const d=soDiff(c); return [{content:c.client,styles:{halign:"center"}},{content:fmtN(c.solde),styles:{halign:"right",fontStyle:"bold"}},{content:hasVal(c.compta)?fmtN(c.compta):"",styles:{halign:"right"}},{content:d==null?"":fmtN(d),styles:{halign:"right"}},c.obs||""]; }),
+    columnStyles:{0:{cellWidth:72},1:{cellWidth:43},2:{cellWidth:43},3:{cellWidth:36},4:{cellWidth:"auto"}}});
+  let y=doc.lastAutoTable.finalY+5; const bh=26, cols=[["COMMERCIAL",p.nom||""],["CHEF COMPTABLE",""],["DIRECTEUR GÉNÉRAL",dgName(p)]], bw=(R-L-16)/3;
+  if(y+bh>H-8){ doc.addPage(); y=20; }
+  cols.forEach(([t,n],i)=>{ const x=L+i*(bw+8); doc.setFont("times","normal"); doc.setFontSize(11); doc.text(t,x+1,y+4); if(i===0) drawSig(k,x,y+6,bw-10,bh-11,p);
+    if(n){ doc.setFontSize(9.5); doc.text(n,x+1,y+bh); } });
+  const [yy,mm]=m.split("-"); await saveFile(`Suivi_solde_client_${MOIS_FR[+mm-1]}_${yy}.pdf`,doc.output("blob"));
+}
+async function exportSoldesXls(m){
+  toast("Préparation du fichier…");
+  try{
+    if(!window.ExcelJS) await loadScript("vendor/exceljs.min.js");
+    const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet("SOLDES CLIENTS",{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.5,header:0,footer:0}}});
+    const list=soList(m), p=profil||{}, n=list.length, last=4+n, thin={style:"thin",color:{argb:"FF000000"}}, B={top:thin,left:thin,bottom:thin,right:thin}, T="Times New Roman";
+    ws.columns=[{width:34},{width:20},{width:20},{width:18},{width:34}];
+    ws.mergeCells("A1:E1"); const t=ws.getCell("A1"); t.value=soTitle(m); t.font={name:T,size:16,bold:true}; t.alignment={horizontal:"center",vertical:"middle"}; t.border={top:{style:"thin",color:{argb:"FFC00000"}},left:{style:"thin",color:{argb:"FFC00000"}},bottom:{style:"thin",color:{argb:"FFC00000"}},right:{style:"thin",color:{argb:"FFC00000"}}}; ws.getRow(1).height=36;
+    const tc=ws.getCell("E2"); tc.value={formula:`SUM(B5:B${Math.max(5,last)})`,result:list.reduce((s,c)=>s+num(c.solde),0)}; tc.numFmt="#,##0"; tc.font={name:T,size:18,bold:true,color:{argb:"FFC00000"}}; tc.alignment={horizontal:"right"}; ws.getRow(2).height=26;
+    ["CLIENTS","SOLDE CLIENT","COMPTABILITE","DIFFERENCE","OBSERVATION"].forEach((h,i)=>{ const c=ws.getCell(4,i+1); c.value=h; c.font={name:T,size:11,bold:i===1}; c.alignment={horizontal:"center",vertical:"middle"}; c.border=B; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF4F2F7"}}; }); ws.getRow(4).height=30;
+    list.forEach((cl,i)=>{ const r=5+i, row=ws.getRow(r); row.height=24;
+      const v=[cl.client,num(cl.solde),hasVal(cl.compta)?num(cl.compta):null,null,cl.obs||""];
+      v.forEach((x,j)=>{ const c=row.getCell(j+1); c.value=x; c.border=B; c.font={name:T,size:11,bold:j===1}; c.alignment={horizontal:j===0?"center":j===4?"left":"right",vertical:"middle"}; if(j>=1&&j<=3) c.numFmt="#,##0"; });
+      const d=soDiff(cl); row.getCell(4).value={formula:`IF(C${r}="","",B${r}-C${r})`,result:d==null?"":d}; });
+    const sr=last+2; [["A","COMMERCIAL"],["C","CHEF COMPTABLE"],["E","DIRECTEUR GÉNÉRAL"]].forEach(([c,x])=>{ const e=ws.getCell(c+sr); e.value=x; e.font={name:T,size:11}; });
+    ws.getCell("A"+(sr+4)).value=(p.nom||"").toUpperCase(); ws.getCell("E"+(sr+4)).value=dgName(p);
+    const [yy,mm]=m.split("-");
+    await saveFile(`Suivi_solde_client_${MOIS_FR[+mm-1]}_${yy}.xlsx`,new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  }catch(e){ console.error(e); toast("Impossible de créer le fichier Excel"); }
 }
 
 // ================= LISTES =================
