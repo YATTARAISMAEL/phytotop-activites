@@ -33,7 +33,7 @@ header .prof{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:
 nav{display:flex;gap:2px;overflow-x:auto}
 nav button{flex:1;background:transparent;border:0;color:#A5E8F3;padding:10px 4px;font-size:12.5px;font-weight:600;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 nav button.on{color:#FACC15;border-bottom-color:var(--gold)}
-main{max-width:860px;margin:0 auto;padding:14px}
+main{max-width:860px;margin:0 auto;padding:14px 14px 90px}
 body:has(#tab-fdm:not(.hidden)) main{max-width:1180px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
@@ -100,6 +100,14 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 .phgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;border:1px solid var(--bd);cursor:pointer;display:block}
 .phview img{max-width:100%;max-height:65vh;display:block;margin:0 auto 10px;border-radius:8px}
 .hidden{display:none!important}
+#fabAct{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;background:var(--gold);color:#0F172A;border:0;border-radius:99px;padding:13px 18px;font:inherit;font-size:15px;font-weight:800;box-shadow:0 6px 18px rgba(15,23,42,.35);cursor:pointer;display:flex;align-items:center;gap:6px}
+#fabAct:active{transform:scale(.97)}
+.actGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.actGrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border:1px solid var(--bd);border-radius:12px;background:var(--gl);color:var(--tx);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-align:center}
+.actGrid button .ic{font-size:24px}
+.actGrid button:hover{border-color:var(--gt)}
+.actSec{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);margin:12px 0 6px;font-weight:700}
+
 .fdmWrap{display:flex;gap:12px;align-items:flex-start}
 .fdmNav{flex:0 0 185px;position:sticky;top:var(--hdr,150px);background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:4px;z-index:5}
 .fdmNav button{display:flex;gap:9px;align-items:center;width:100%;text-align:left;border:0;background:transparent;padding:11px 10px;border-radius:9px;font:inherit;font-size:14.5px;font-weight:700;color:var(--tx);cursor:pointer}
@@ -2488,6 +2496,48 @@ function goNewDep(stay){
   const t=document.querySelector('nav button[data-tab="fdm"]'); if(t && tab!=="fdm") t.click(); else renderFinMois();
   setTimeout(()=>{ const c=document.getElementById("fdmSec_div"); if(c) c.scrollIntoView({block:"start"}); const l=document.getElementById("fdmF_lib"); if(l) l.focus(); },120);
 }
+
+// ================= NOUVELLE ACTION (raccourcis) =================
+function goTab(t){ const b=document.querySelector(`nav button[data-tab="${t}"]`); if(b) b.click(); window.scrollTo(0,0); }
+function goFdmSec(k){ fdmMonth=today().slice(0,7); fdmView="fdm"; fdmOpen=k; fdmEdit=null; if(tab!=="fdm") goTab("fdm"); else renderFinMois();
+  setTimeout(()=>{ const c=document.getElementById("fdmSec_"+k); if(c) c.scrollIntoView({block:"start"}); const f=document.getElementById(k==="carb"?"fdmF_lieu":"fdmF_lib"); if(f) f.focus(); },150); }
+function goInscrire(fid){ openId=fid; editing=null; goTab("form"); renderAll(); setTimeout(()=>{ const e=document.getElementById("pNom"); if(e){ e.scrollIntoView({block:"center"}); e.focus(); } },200); }
+const ACTIONS=[
+  ["Terrain",[
+    ["👤","Inscrire une personne formée",()=>{ const t=today(), act=sorted(formations).filter(f=>(f.date||"")<=t && (f.fin||f.date||"")>=t);
+      if(act.length===1) return goInscrire(act[0].id);
+      const L=(act.length?act:sorted(formations).slice(0,8));
+      if(!L.length){ toast("Crée d'abord une formation"); editing="new"; return goTab("form"); }
+      actSheet(`<div class="actSec">${act.length?"Formations en cours":"Dernières formations"} : choisis où inscrire</div><div class="actGrid">${L.map(f=>`<button data-actf="${esc(f.id)}"><span class="ic">🎓</span>${esc(f.localite||"")}<span class="muted" style="font-weight:500">${periode(f)}</span></button>`).join("")}</div>`);
+      document.querySelectorAll("[data-actf]").forEach(b=>b.onclick=()=>{ closeAct(); goInscrire(b.dataset.actf); }); return true; }],
+    ["🎓","Nouvelle formation / réunion",()=>{ editing="new"; openId=null; goTab("form"); renderAll(); }],
+    ["🌱","Nouvelle visite plantation",()=>{ vEdit="new"; vDraftReco=null; $("#tab-visites").innerHTML=""; goTab("visites"); }],
+    ["🚗","Nouvelle mission",()=>{ mEdit="new"; mOpen=null; $("#tab-missions").innerHTML=""; goTab("missions"); }]]],
+  ["Argent",[
+    ["🧾","Nouvelle dépense",()=>goFdmSec("div")],
+    ["⛽","Plein de carburant",()=>goFdmSec("carb")],
+    ["💳","Carte Shell + Total",()=>goFdmSec("shell")],
+    ["🔧","Entretien véhicule",()=>goFdmSec("veh")],
+    ["💵","Recouvrement espèces",()=>goFdmSec("rec")],
+    ["🏦","Versement banque client",()=>goFdmSec("banq")],
+    ["📝","Chèque encaissé",()=>goFdmSec("chq")]]],
+  ["Demandes",[
+    ["📦","Demande d'approvisionnement",()=>{ apOpen=true; apEdit=null; mOpen=null; mEdit=null; goTab("missions"); setTimeout(()=>{ const c=document.getElementById("apCard"); c&&c.scrollIntoView({block:"start"}); },150); }],
+    ["✓","Approvisionnement reçu",()=>{ fdmView="ap"; fdmMonth=today().slice(0,7); goTab("fdm"); renderFinMois(); }],
+    ["🏪","Demande magasin",()=>{ magOpen=true; magEdit=null; magLines=[]; goTab("magasin"); }]]]
+];
+function closeAct(){ const r=$("#modalRoot"); r.innerHTML=""; }
+function actSheet(extra){
+  const r=$("#modalRoot");
+  r.innerHTML=`<div class="modal" id="actModal" style="align-items:flex-end"><div class="box" style="max-width:560px">
+    <div class="head"><h2>➕ Nouvelle action</h2><button class="btn ghost sm" id="actX">Fermer</button></div>
+    ${extra||ACTIONS.map(([sec,L],i)=>`<div class="actSec">${sec}</div><div class="actGrid">${L.map(([ic,t],j)=>`<button data-act="${i}_${j}"><span class="ic">${ic}</span>${t}</button>`).join("")}</div>`).join("")}
+  </div></div>`;
+  $("#actX").onclick=closeAct; $("#actModal").onclick=e=>{ if(e.target.id==="actModal") closeAct(); };
+  r.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const [i,j]=b.dataset.act.split("_").map(Number); const keep=ACTIONS[i][1][j][2](); if(keep!==true) closeAct(); });
+}
+(function(){ const b=document.createElement("button"); b.id="fabAct"; b.innerHTML="➕ Nouvelle action"; b.onclick=()=>actSheet(); document.body.appendChild(b); })();
+
 // ================= LISTES =================
 let mode="par";
 (function initListes(){
