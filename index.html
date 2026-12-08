@@ -1322,10 +1322,12 @@ function depFields(r,m){
   if(r===0) return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${d0}"></div><div><label>Au (facultatif)</label><input type="date" id="dFin2" value=""></div></div>
     <div class="row mt"><div><label>Lieu (station)</label><input id="dLieu" placeholder="ex. Total Gagnoa"></div></div>
     <div class="row mt"><div><label>Type de carburant</label><input id="dType" list="carbList" value="Gasoil"><datalist id="carbList">${CARBS.map(c=>`<option value="${c}">`).join("")}</datalist></div><div><label>Quantité (litres)</label><input id="dQte" inputmode="decimal"></div><div><label>Montant (FCFA) *</label><input id="dMont" inputmode="numeric"></div></div>`;
-  if(r===1) return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${d0}"></div><div><label>Au</label><input type="date" id="dFin" value="${d0}"></div></div>
+  const pDu=esc(m.depart||d0), pAu=esc(m.retour||m.depart||d0); // période de la mission par défaut
+  if(r===1) return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${pDu}"></div><div><label>Au</label><input type="date" id="dFin" value="${pAu}"></div></div>
     <div class="row mt"><div><label>Lieu de séjour</label><input id="dLieu" value="${esc(m.destination||"")}"></div></div>
     <div class="row mt"><div><label>Forfait par jour (FCFA)</label><input id="dPu" inputmode="numeric"></div><div><label>Nombre de jours</label><input id="dQte" inputmode="numeric" value="1"></div><div><label>Montant (FCFA) *</label><input id="dMont" inputmode="numeric"></div></div>`;
-  return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${d0}"></div><div><label>Au (facultatif)</label><input type="date" id="dFin2" value=""></div></div>
+  return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${pDu}"></div><div><label>Au</label><input type="date" id="dFin2" value="${pAu===pDu?"":pAu}"></div></div>
+    <div class="muted" style="margin-top:4px">Période de la mission proposée : change-la si la dépense ne concerne qu'un jour.</div>
     <div class="row mt"><div><label>Désignation</label><input id="dLib" placeholder="ex. Péage, recharge téléphone, repas…"></div></div>
     <div class="row mt"><div><label>Prix unitaire (FCFA)</label><input id="dPu" inputmode="numeric"></div><div><label>Quantité</label><input id="dQte" inputmode="decimal" value="1"></div><div><label>Montant (FCFA) *</label><input id="dMont" inputmode="numeric"></div></div>`;
 }
@@ -2480,8 +2482,8 @@ function fdmMis(m){
     const base={id:"mis_"+mi.id+"_"+d.id, date:dt, montant:String(num(d.montant)), mis:true, mid:mi.id, dest:mi.destination||""};
     const r=rubOf(d);
     if(r===0){ const q=num(d.qte); carb.push({...base,type:d.type||"Gasoil",lieu:d.lieu||mi.destination||"",prix:q?String(Math.round(num(d.montant)/q)):""}); }
-    else if(r===1) div.push({...base,lib:["Frais de séjour",d.lieu||mi.destination].filter(Boolean).join(" - "),qte:d.qte||""});
-    else div.push({...base,lib:d.libelle||"Dépense de mission",qte:d.qte||""});
+    else if(r===1) div.push({...base,lib:["Frais de séjour",d.lieu||mi.destination].filter(Boolean).join(" - ")+(d.fin&&d.fin!==dt?` (du ${fr(dt).slice(0,5)} au ${fr(d.fin).slice(0,5)})`:""),qte:d.qte||""});
+    else div.push({...base,lib:(d.libelle||"Dépense de mission")+(d.fin&&d.fin!==dt?` (du ${fr(dt).slice(0,5)} au ${fr(d.fin).slice(0,5)})`:""),qte:d.qte||""});
   }
   return {carb,div};
 }
