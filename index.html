@@ -2016,7 +2016,7 @@ function renderBilan(){
       <div class="stat"><b>${tot.vis}</b><span>visites plantation</span></div>
       <div class="stat"><b>${tot.mis}</b><span>missions · ${fmtN(tot.depMis)} F</span></div>
     </div>
-    <div class="actions" style="margin-top:12px"><button class="btn" id="tbDep" style="background:var(--gold);color:#0F172A">➕ Nouvelle dépense</button><button class="btn" id="tbPdf">📤 Bilan de l'année (PDF)</button><button class="btn ghost" id="tbXls">⬇ Excel</button></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="tbPdf">📤 Bilan de l'année (PDF)</button><button class="btn ghost" id="tbXls">⬇ Excel</button></div>
   </div>
   <div class="card"><div class="head"><h2>Ratio de gestion par mois</h2></div>
     <div style="display:flex;align-items:flex-end;gap:4px;height:130px;border-bottom:1px solid var(--bd);position:relative">
@@ -2031,7 +2031,6 @@ function renderBilan(){
   </tbody></table><p class="muted" style="margin:8px 0 0">Dépenses, recouvrements et ratio viennent de l'onglet « Fin de mois ».</p></div>`;
   $("#tbYear").onchange=e=>{ tbYear=e.target.value; renderBilan(); };
   $("#tbPdf").onclick=()=>exportBilanPdf(tbYear);
-  $("#tbDep").onclick=()=>goNewDep();
   $("#tbXls").onclick=()=>{ const {rows,tot}=bilanAnnee(tbYear);
     const aoa=[[`BILAN ${tbYear} — ${(profil.nom||"").toUpperCase()}`],[],["Mois","Formations / réunions","Présences","Visites","Missions","Dépenses missions","Dépenses zone (G)","Total recouvré (TR)","Ratio (%)"],
       ...rows.map(r=>[moisLabel(r.m),r.acts,r.pers,r.vis,r.mis,r.depMis,r.G,r.TR,r.ratio==null?"":+r.ratio.toFixed(2)]),["TOTAL",tot.acts,tot.pers,tot.vis,tot.mis,tot.depMis,tot.G,tot.TR,tot.ratio==null?"":+tot.ratio.toFixed(2)]];
