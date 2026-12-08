@@ -1656,7 +1656,8 @@ const FDM_SECS=[
   {k:"banq",t:"🏦 Versements banque des clients",f:[["date","Date","date"],["lib","Client","text"],["montant","Montant (FCFA)","num"]]},
   {k:"chq",t:"📝 Chèques encaissés par PhytoTop",f:[["date","Date","date"],["lib","Désignation","text"],["montant","Montant (FCFA)","num"]]}
 ];
-let fdmMonth=today().slice(0,7), fdmOpen=null, fdmEdit=null, fdmView="fdm", fdmQuiet=0;
+let fdmMonth=today().slice(0,7), fdmOpen=null, fdmEdit=null, fdmView="fdm", fdmQuiet=0, fdmPend=[];
+const fdmPar = m => "fdm_"+m; // dossier des photos de la fin de mois
 function saveFdm(d,silent){ if(!d.createdBy && ME()) d={...d,createdBy:ME().uid}; const i=finmois.findIndex(x=>x.id===d.id); if(i>=0) finmois[i]=d; else finmois.push(d); if(silent) fdmQuiet=Date.now(); else renderAll();
   if(db) enqueue("fdm_"+d.id, ()=>db.collection("finmois").doc(d.id).set(clean(d))); }
 const fdmDoc = m => finmois.find(x=>x.id===m) || {id:m,mois:m,carb:[],shell:[],veh:[],div:[],rec:[],banq:[],chq:[],soldeDebut:"",soldeManuel:""};
@@ -1745,7 +1746,7 @@ function renderFinMois(){
   const fp=document.getElementById("fdmPdf"); if(fp) fp.onclick=()=>exportFinMoisPdf(fdmMonth).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); });
   S.querySelectorAll("[data-fdmtog]").forEach(b=>b.onclick=()=>{ const k=b.dataset.fdmtog; fdmOpen=fdmOpen===k?null:k; fdmEdit=null; renderFinMois(); if(fdmOpen) setTimeout(()=>{ const c=document.getElementById("fdmSec_"+k); c&&c.scrollIntoView({block:"start"}); },50); });
   S.querySelectorAll("[data-fdmed]").forEach(b=>b.onclick=()=>{ fdmEdit=b.dataset.fdmed; renderFinMois(); const el=document.getElementById("fdmF_date"); if(el) el.scrollIntoView({block:"center"}); });
-  S.querySelectorAll("[data-fdmdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette ligne ?")) return; const d=fdmDoc(fdmMonth), k=fdmOpen; if(fdmEdit===b.dataset.fdmdel) fdmEdit=null; saveFdm({...d,[k]:(d[k]||[]).filter(x=>x.id!==b.dataset.fdmdel)}); });
+  S.querySelectorAll("[data-fdmdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette ligne ?")) return; const d=fdmDoc(fdmMonth), k=fdmOpen; if(fdmEdit===b.dataset.fdmdel) fdmEdit=null; saveFdm({...d,[k]:(d[k]||[]).filter(x=>x.id!==b.dataset.fdmdel)}); for(const ph of (photosBy[fdmPar(fdmMonth)]||[]).filter(x=>x.dep===b.dataset.fdmdel)) delPhoto(ph); });
   const cx=document.getElementById("fdmCancel"); if(cx) cx.onclick=()=>{ fdmEdit=null; renderFinMois(); };
   const hint=document.getElementById("fdmSoHint");
   if(hint){ const lib=document.getElementById("fdmF_lib"), amF=document.getElementById(fdmOpen==="rec"?"fdmF_recouvre":"fdmF_montant");
@@ -1758,6 +1759,11 @@ function renderFinMois(){
     lib.addEventListener("input",up); if(amF) amF.addEventListener("input",up); up(); }
   const pr=document.getElementById("fdmF_prix"), mt=document.getElementById("fdmF_montant"), ql=document.getElementById("fdmQteL");
   if(pr&&mt&&ql){ const up=()=>{ const p=num(pr.value), m=num(mt.value); ql.textContent=p&&m?`≈ ${(m/p).toFixed(2).replace(".",",")} litres`:""; }; pr.oninput=up; mt.oninput=up; up(); }
+  const phIn=document.getElementById("fdmPhIn");
+  if(phIn){ const pick=cam=>{ if(cam) phIn.setAttribute("capture","environment"); else phIn.removeAttribute("capture"); phIn.click(); };
+    $("#fdmPhCam").onclick=()=>pick(true); $("#fdmPhGal").onclick=()=>pick(false);
+    phIn.onchange=e=>{ fdmPend=[...fdmPend,...(e.target.files||[])].slice(0,6); e.target.value=""; $("#fdmPhN").textContent=fdmPend.length?`✓ ${fdmPend.length} photo(s) prête(s)`:""; toast("Photo prête : elle sera jointe à la ligne quand tu l'ajoutes"); }; }
+  watchPhotos(fdmPar(fdmMonth)); bindPhotos(S,fdmPar(fdmMonth));
   const add=document.getElementById("fdmAdd"); if(add) add.onclick=()=>{
     const sec=FDM_SECS.find(s=>s.k===fdmOpen), d=fdmDoc(fdmMonth), L=[...(d[sec.k]||[])], old=fdmEdit?L.find(x=>x.id===fdmEdit):null;
     const line={id:old?old.id:uid("l")}; for(const [f] of sec.f) line[f]=val("fdmF_"+f);
@@ -1770,6 +1776,7 @@ function renderFinMois(){
     if(old) L[L.indexOf(old)]=line; else L.push(line);
     for(const [f] of sec.f){ const el=document.getElementById("fdmF_"+f); if(el && !["date","type","prix"].includes(f)) el.value=""; }
     fdmEdit=null; saveFdm({...d,[sec.k]:L});
+    if(fdmPend.length){ const files=fdmPend; fdmPend=[]; addPhotos(files,fdmPar(fdmMonth),line.id); }
     const sc=["rec","banq","chq"].includes(sec.k)?soClients().find(c=>soMatch(line.lib,c.nom)&&c.mois<=fdmMonth):null;
     toast(sc?`Solde de ${sc.nom} mis à jour : ${fmtN(soFin(fdmMonth,sc))} F ✓`:(old?"Ligne modifiée ✓":"Ligne ajoutée ✓"));
     const el=document.getElementById("fdmF_date"); if(el) el.focus();
@@ -1785,7 +1792,8 @@ function fdmSection(sec,doc){
   const line=d=>{ const m=sec.k==="rec"?`${amt(d.recouvre)} <span class="muted">/ versé ${amt(fdmVerse(d))||0}</span>`:amt(d.montant);
     const sc=["rec","banq","chq"].includes(sec.k)?soClients().find(c=>soMatch(d.lib,c.nom)):null, sf=sc?soFin(fdmMonth,sc):null;
     const extra=(sc&&sf!=null?` · 👥 ${esc(sc.nom)} : solde fin de mois ${fmtN(sf)} F`:"")+(sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:""));
-    return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap">${d.mis?`<span class="pill cl" title="Dépense saisie dans la mission : modifie-la dans l'onglet Missions">🚗 mission</span>`:`<button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button>`}</td></tr>`; };
+    return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap">${d.mis?`<span class="pill cl" title="Dépense saisie dans la mission : modifie-la dans l'onglet Missions">🚗 mission</span>`:`<button class="btn ghost sm" data-phcam="1" data-dep="${esc(d.id)}" title="Ajouter une photo">📷</button> <button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button>`}</td></tr>
+    ${(()=>{ const ph=d.mis?[]:(photosBy[fdmPar(fdmMonth)]||[]).filter(x=>x.dep===d.id); return ph.length?`<tr><td></td><td colspan="3"><div class="phgrid" style="grid-template-columns:repeat(auto-fill,minmax(64px,1fr))">${ph.map(x=>`<img src="${x.data}" data-phid="${esc(x.id)}" alt="" style="height:64px">`).join("")}</div></td></tr>`:""; })()}`; };
   return `<div class="card" id="fdmSec_${sec.k}">
     <div class="head" style="margin-bottom:${open?10:0}px;cursor:pointer" data-fdmtog="${sec.k}"><h2>${sec.t}</h2><span class="muted"><b style="color:var(--g2)">${amt(tot)||0}</b> · ${L.length} ligne(s) ${open?"▲":"▼"}</span></div>
     ${open?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de la ligne du ${fr(E.date)}</div>`:""}
@@ -1797,6 +1805,8 @@ function fdmSection(sec,doc){
       <div class="row mt">${sec.f.slice(2).map(input).join("")}</div>
       ${sec.k==="carb"?`<div class="muted" id="fdmQteL" style="margin-top:6px"></div>`:""}
       ${["rec","banq","chq"].includes(sec.k)?`<div id="fdmSoHint" style="margin-top:8px"></div>`:""}
+      <div class="actions" style="margin-top:10px;align-items:center"><button class="btn sec sm" id="fdmPhCam">📷 Photo du reçu</button><button class="btn ghost sm" id="fdmPhGal">🖼 Galerie</button><span class="muted" id="fdmPhN">${fdmPend.length?`✓ ${fdmPend.length} photo(s) prête(s)`:""}</span>
+        <input type="file" id="fdmPhIn" accept="image/*" multiple style="display:none"></div>
       <div class="actions" style="margin-top:10px"><button class="btn" id="fdmAdd">${E?"✓ Enregistrer la ligne":"+ Ajouter la ligne"}</button>${E?`<button class="btn ghost" id="fdmCancel">Annuler</button>`:""}</div>
       ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(line).join("")}</tbody></table></div>`:`<div class="muted" style="margin-top:10px">Aucune ligne ce mois-ci.</div>`}`:""}
   </div>`;
@@ -1961,6 +1971,12 @@ async function exportFinMoisPdf(m){
     if(key==="rec"){ doc.setFont("times","bold"); doc.setFontSize(11); doc.text("SOLDE DE CAISSE ESPÈCES : "+fmtN(T.rec-T.verse),R,yy+3,{align:"right"}); yy+=8; }
     sigs(yy,false);
   }
+  { // photos des reçus : lignes de la fin de mois + dépenses des missions effectuées
+    const own=await getPhotos(fdmPar(m)), byId={}; for(const k2 of ["carb","shell","veh","div","rec","banq","chq"]) for(const x of (d[k2]||[])) byId[x.id]=x;
+    const phs=own.filter(ph=>byId[ph.dep]).map(ph=>{ const x=byId[ph.dep]; return {...ph,caption:`${fr(x.date)} — ${fdmLib(x.type!==undefined&&x.prix!==undefined?"carb":"div",x)} — ${fmtN(x.montant||x.recouvre)} F`}; });
+    for(const mid of [...new Set(Object.values(byId).filter(x=>x.mis).map(x=>x.mid))]){ const mp=await getPhotos(mid);
+      for(const ph of mp){ const x=Object.values(byId).find(y=>y.mis&&y.mid===mid&&y.id==="mis_"+mid+"_"+ph.dep); if(x) phs.push({...ph,caption:`${fr(x.date)} — mission ${x.dest} — ${fmtN(x.montant)} F`}); } }
+    if(phs.length) photoPages(k,"JUSTIFICATIFS DES DÉPENSES — "+mois,phs); }
   { const n=doc.internal.getNumberOfPages(); if(n>1) for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont("times","normal"); doc.setFontSize(8.5); doc.text(`Page ${i}/${n}`,R,H-5,{align:"right"}); } } // pas de date d'édition
   const [yy,mm]=m.split("-"); await saveFile(`Fin_de_mois_${MOIS_FR[+mm-1]}_${yy}.pdf`,doc.output("blob"));
 }
@@ -2800,7 +2816,7 @@ function photoPages(k,title,photos){
       const x=L+(j%2)*(cw+gap), y=top+Math.floor(j/2)*(ch+gap), bh=ch-6;
       const r=Math.min(cw/(ph.w||4),bh/(ph.h||3)), w=(ph.w||4)*r, hh=(ph.h||3)*r, iy=y+(bh-hh)/2;
       try{ doc.addImage(ph.data,"JPEG",x+(cw-w)/2,iy,w,hh); }catch(e){ console.error(e); }
-      doc.setFontSize(8); doc.setTextColor(110); doc.text(`Photo ${i+j+1} — ${fr(ph.date)}`,x+cw/2,iy+hh+4,{align:"center"}); doc.setTextColor(0);
+      doc.setFontSize(8); doc.setTextColor(110); doc.text(ph.caption||`Photo ${i+j+1} — ${fr(ph.date)}`,x+cw/2,iy+hh+4,{align:"center",maxWidth:cw}); doc.setTextColor(0);
     });
   }
 }
