@@ -100,6 +100,7 @@ h3{font-size:14px;margin:16px 0 8px;color:var(--g2);text-transform:uppercase;let
 .phgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;border:1px solid var(--bd);cursor:pointer;display:block}
 .phview img{max-width:100%;max-height:65vh;display:block;margin:0 auto 10px;border-radius:8px}
 .hidden{display:none!important}
+.fdmLine{border:1px solid var(--bd);border-radius:10px;padding:9px 11px;margin-top:8px;background:var(--card)}
 #fabAct{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;background:var(--gold);color:#0F172A;border:0;border-radius:99px;padding:13px 18px;font:inherit;font-size:15px;font-weight:800;box-shadow:0 6px 18px rgba(15,23,42,.35);cursor:pointer;display:flex;align-items:center;gap:6px}
 #fabAct:active{transform:scale(.97)}
 .actGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
@@ -1745,7 +1746,7 @@ function renderFinMois(){
   const fx=document.getElementById("fdmXls"); if(fx) fx.onclick=()=>exportFinMois(fdmMonth);
   const fp=document.getElementById("fdmPdf"); if(fp) fp.onclick=()=>exportFinMoisPdf(fdmMonth).catch(e=>{ console.error(e); toast("Impossible de créer le PDF"); });
   S.querySelectorAll("[data-fdmtog]").forEach(b=>b.onclick=()=>{ const k=b.dataset.fdmtog; fdmOpen=fdmOpen===k?null:k; fdmEdit=null; renderFinMois(); if(fdmOpen) setTimeout(()=>{ const c=document.getElementById("fdmSec_"+k); c&&c.scrollIntoView({block:"start"}); },50); });
-  S.querySelectorAll("[data-fdmed]").forEach(b=>b.onclick=()=>{ fdmEdit=b.dataset.fdmed; renderFinMois(); const el=document.getElementById("fdmF_date"); if(el) el.scrollIntoView({block:"center"}); });
+  S.querySelectorAll("[data-fdmed]").forEach(b=>b.onclick=()=>{ fdmEdit=b.dataset.fdmed; renderFinMois(); const el=document.getElementById("fdmF_date"); if(el){ el.scrollIntoView({block:"center"}); } toast("Modifie les champs puis appuie sur « ✓ Enregistrer la ligne »"); });
   S.querySelectorAll("[data-fdmdel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer cette ligne ?")) return; const d=fdmDoc(fdmMonth), k=fdmOpen; if(fdmEdit===b.dataset.fdmdel) fdmEdit=null; saveFdm({...d,[k]:(d[k]||[]).filter(x=>x.id!==b.dataset.fdmdel)}); for(const ph of (photosBy[fdmPar(fdmMonth)]||[]).filter(x=>x.dep===b.dataset.fdmdel)) delPhoto(ph); });
   const cx=document.getElementById("fdmCancel"); if(cx) cx.onclick=()=>{ fdmEdit=null; renderFinMois(); };
   const hint=document.getElementById("fdmSoHint");
@@ -1792,8 +1793,15 @@ function fdmSection(sec,doc){
   const line=d=>{ const m=sec.k==="rec"?`${amt(d.recouvre)} <span class="muted">/ versé ${amt(fdmVerse(d))||0}</span>`:amt(d.montant);
     const sc=["rec","banq","chq"].includes(sec.k)?soClients().find(c=>soMatch(d.lib,c.nom)):null, sf=sc?soFin(fdmMonth,sc):null;
     const extra=(sc&&sf!=null?` · 👥 ${esc(sc.nom)} : solde fin de mois ${fmtN(sf)} F`:"")+(sec.k==="carb"&&num(d.prix)?` · ${(num(d.montant)/num(d.prix)).toFixed(2).replace(".",",")} L à ${amt(d.prix)}`:(hasVal(d.qte)?` · qté ${esc(d.qte)}`:""));
-    return `<tr${E&&E.id===d.id?' style="background:#fff8e1"':""}><td style="white-space:nowrap">${fr(d.date)}</td><td>${esc(fdmLib(sec.k,d))}<div class="muted">${extra.replace(/^ · /,"")}</div></td><td style="text-align:right;white-space:nowrap"><b>${m}</b></td><td style="white-space:nowrap">${d.mis?`<span class="pill cl" title="Dépense saisie dans la mission : modifie-la dans l'onglet Missions">🚗 mission</span>`:`<button class="btn ghost sm" data-phcam="1" data-dep="${esc(d.id)}" title="Ajouter une photo">📷</button> <button class="btn ghost sm" data-fdmed="${esc(d.id)}">✏</button> <button class="btn ghost sm" data-fdmdel="${esc(d.id)}">🗑</button>`}</td></tr>
-    ${(()=>{ const ph=d.mis?[]:(photosBy[fdmPar(fdmMonth)]||[]).filter(x=>x.dep===d.id); return ph.length?`<tr><td></td><td colspan="3"><div class="phgrid" style="grid-template-columns:repeat(auto-fill,minmax(64px,1fr))">${ph.map(x=>`<img src="${x.data}" data-phid="${esc(x.id)}" alt="" style="height:64px">`).join("")}</div></td></tr>`:""; })()}`; };
+    const ph=d.mis?[]:(photosBy[fdmPar(fdmMonth)]||[]).filter(x=>x.dep===d.id);
+    return `<div class="fdmLine"${E&&E.id===d.id?' style="background:#fff8e1"':""}>
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div style="min-width:0"><span class="muted">${fr(d.date)}</span> · <b>${esc(fdmLib(sec.k,d))}</b>${extra?`<div class="muted">${extra.replace(/^ · /,"")}</div>`:""}</div>
+        <div style="text-align:right;white-space:nowrap;font-weight:800">${m}</div></div>
+      ${ph.length?`<div class="phgrid" style="grid-template-columns:repeat(auto-fill,minmax(60px,1fr));margin-top:6px">${ph.map(x=>`<img src="${x.data}" data-phid="${esc(x.id)}" alt="" style="height:60px">`).join("")}</div>`:""}
+      <div class="actions" style="margin-top:6px">${d.mis?`<span class="pill cl">🚗 Dépense de mission : se modifie dans l'onglet Missions</span>`
+        :`<button class="btn sec sm" data-fdmed="${esc(d.id)}">✏ Modifier</button><button class="btn ghost sm" data-phcam="1" data-dep="${esc(d.id)}">📷 Photo</button><button class="btn danger sm" data-fdmdel="${esc(d.id)}">🗑 Supprimer</button>`}</div>
+    </div>`; };
   return `<div class="card" id="fdmSec_${sec.k}">
     <div class="head" style="margin-bottom:${open?10:0}px;cursor:pointer" data-fdmtog="${sec.k}"><h2>${sec.t}</h2><span class="muted"><b style="color:var(--g2)">${amt(tot)||0}</b> · ${L.length} ligne(s) ${open?"▲":"▼"}</span></div>
     ${open?`${E?`<div class="muted" style="margin-bottom:6px">✏ Modification de la ligne du ${fr(E.date)}</div>`:""}
@@ -1808,7 +1816,7 @@ function fdmSection(sec,doc){
       <div class="actions" style="margin-top:10px;align-items:center"><button class="btn sec sm" id="fdmPhCam">📷 Photo du reçu</button><button class="btn ghost sm" id="fdmPhGal">🖼 Galerie</button><span class="muted" id="fdmPhN">${fdmPend.length?`✓ ${fdmPend.length} photo(s) prête(s)`:""}</span>
         <input type="file" id="fdmPhIn" accept="image/*" multiple style="display:none"></div>
       <div class="actions" style="margin-top:10px"><button class="btn" id="fdmAdd">${E?"✓ Enregistrer la ligne":"+ Ajouter la ligne"}</button>${E?`<button class="btn ghost" id="fdmCancel">Annuler</button>`:""}</div>
-      ${L.length?`<div class="scroll" style="margin-top:12px"><table><tbody>${L.map(line).join("")}</tbody></table></div>`:`<div class="muted" style="margin-top:10px">Aucune ligne ce mois-ci.</div>`}`:""}
+      ${L.length?`<div style="margin-top:12px">${L.map(line).join("")}</div>`:`<div class="muted" style="margin-top:10px">Aucune ligne ce mois-ci.</div>`}`:""}
   </div>`;
 }
 function loadScript(src){ return new Promise((ok,ko)=>{ if(document.querySelector(`script[src="${src}"]`)) return ok(); const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>ko(new Error("load")); document.head.appendChild(s); }); }
