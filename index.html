@@ -1112,7 +1112,7 @@ function activitesPendant(m){
   for(const v of visites) if(v.date>=a && v.date<=b) out.push(`Visite plantation chez ${v.planteur}${v.village?" ("+v.village+")":""}${v.cultures?" — "+v.cultures:""}`);
   return out;
 }
-let mMonth=today().slice(0,7), mOpen=null, mEdit=null, dRub=0;
+let mMonth=today().slice(0,7), mOpen=null, mEdit=null, dRub=0, dEdit=null;
 
 function renderMissions(){
   const S=$("#tab-missions");
@@ -1319,12 +1319,14 @@ function bindMissionEditor(){
 
 function depFields(r,m){
   const d0=esc(today()<m.depart?m.depart:(m.retour&&today()>m.retour?m.retour:today()));
-  if(r===0) return `<div class="row"><div><label>Date</label><input type="date" id="dDate" value="${d0}"></div><div><label>Lieu (station)</label><input id="dLieu" placeholder="ex. Total Gagnoa"></div></div>
+  if(r===0) return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${d0}"></div><div><label>Au (facultatif)</label><input type="date" id="dFin2" value=""></div></div>
+    <div class="row mt"><div><label>Lieu (station)</label><input id="dLieu" placeholder="ex. Total Gagnoa"></div></div>
     <div class="row mt"><div><label>Type de carburant</label><input id="dType" list="carbList" value="Gasoil"><datalist id="carbList">${CARBS.map(c=>`<option value="${c}">`).join("")}</datalist></div><div><label>Quantité (litres)</label><input id="dQte" inputmode="decimal"></div><div><label>Montant (FCFA) *</label><input id="dMont" inputmode="numeric"></div></div>`;
   if(r===1) return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${d0}"></div><div><label>Au</label><input type="date" id="dFin" value="${d0}"></div></div>
     <div class="row mt"><div><label>Lieu de séjour</label><input id="dLieu" value="${esc(m.destination||"")}"></div></div>
     <div class="row mt"><div><label>Forfait par jour (FCFA)</label><input id="dPu" inputmode="numeric"></div><div><label>Nombre de jours</label><input id="dQte" inputmode="numeric" value="1"></div><div><label>Montant (FCFA) *</label><input id="dMont" inputmode="numeric"></div></div>`;
-  return `<div class="row"><div><label>Date</label><input type="date" id="dDate" value="${d0}"></div><div><label>Désignation</label><input id="dLib" placeholder="ex. Péage, recharge téléphone, repas…"></div></div>
+  return `<div class="row"><div><label>Du</label><input type="date" id="dDate" value="${d0}"></div><div><label>Au (facultatif)</label><input type="date" id="dFin2" value=""></div></div>
+    <div class="row mt"><div><label>Désignation</label><input id="dLib" placeholder="ex. Péage, recharge téléphone, repas…"></div></div>
     <div class="row mt"><div><label>Prix unitaire (FCFA)</label><input id="dPu" inputmode="numeric"></div><div><label>Quantité</label><input id="dQte" inputmode="decimal" value="1"></div><div><label>Montant (FCFA) *</label><input id="dMont" inputmode="numeric"></div></div>`;
 }
 const depText = d => { const r=rubOf(d);
@@ -1368,13 +1370,13 @@ function renderMissionDetail(){
     <h3>Ajouter une dépense</h3>
     <div class="seg" id="dRubSeg">${RUBS.map((r,i)=>`<button data-r="${i}" class="${i===dRub?"on":""}">${r.replace(" véhicule","").replace("Diverses dépenses","Diverses")}</button>`).join("")}</div>
     <div class="mt" id="dFields">${depFields(dRub,m)}</div>
-    <div class="actions" style="margin-top:12px"><button class="btn" id="dAdd">+ Ajouter la dépense</button></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="dAdd">${dEdit?"✓ Enregistrer la modification":"+ Ajouter la dépense"}</button>${dEdit?`<button class="btn ghost" id="dCancel">Annuler</button>`:""}</div>
     ${RUBS.map((rn,ri)=>{ const ds=deps.filter(d=>rubOf(d)===ri); if(!ds.length) return ""; const st=ds.reduce((s,d)=>s+num(d.montant),0);
       return `<h3 style="margin-top:16px">${rn} <span class="muted" style="text-transform:none;font-weight:600">— ${money(st)}</span></h3><div class="scroll"><table><tbody>
       ${ds.map(d=>{ const r=rc(d.id); return `<tr><td style="width:56px">${fr(d.date).slice(0,5)}${d.fin&&d.fin!==d.date?`<div class="muted">au ${fr(d.fin).slice(0,5)}</div>`:""}</td><td>${esc(depText(d))}</td><td style="white-space:nowrap;text-align:right">${money(d.montant)}</td>
         <td style="width:92px">${r.map(ph=>`<img src="${ph.data}" data-phid="${esc(ph.id)}" style="width:34px;height:34px;object-fit:cover;border-radius:6px;border:1px solid var(--bd);cursor:pointer;margin:0 3px 3px 0">`).join("")}
           <div class="actions" style="gap:4px"><button class="btn sec sm" data-phcam="${esc(m.id)}" data-dep="${esc(d.id)}" title="Photographier le reçu">📷</button><button class="btn ghost sm" data-phgal="${esc(m.id)}" data-dep="${esc(d.id)}" title="Choisir dans la galerie">🖼</button></div></td>
-        <td style="width:24px"><button class="x" data-did="${esc(d.id)}" title="Supprimer">×</button></td></tr>`; }).join("")}
+        <td style="width:60px;white-space:nowrap"><button class="btn ghost sm" data-ded="${esc(d.id)}" title="Modifier">✏</button><button class="x" data-did="${esc(d.id)}" title="Supprimer">×</button></td></tr>`; }).join("")}
       </tbody></table></div>`; }).join("")}
     ${deps.length?"":`<div class="muted" style="margin-top:10px">Aucune dépense pour l'instant.</div>`}
   </div>
@@ -1412,14 +1414,27 @@ function renderMissionDetail(){
     if(d2){ const days=()=>{ if(d1.value&&d2.value&&d2.value>=d1.value){ q.value=nbJours(d1.value,d2.value); calc(); } }; d1.onchange=days; d2.onchange=days; } };
   bindAuto();
   $("#dAdd").onclick=()=>{
-    const r=dRub, d={id:uid("d"),rub:r,cat:RUBS[r],date:val("dDate"),montant:num(val("dMont"))};
+    const r=dRub, d={id:dEdit||uid("d"),rub:r,cat:RUBS[r],date:val("dDate"),montant:num(val("dMont"))};
+    if(!d.date) return toast("Mets la date");
+    { const f2=val("dFin2"); if(f2){ if(f2<d.date) return toast("La date « Au » doit être après « Du »"); if(f2>d.date) d.fin=f2; } }
     if(r===0){ d.lieu=val("dLieu"); d.type=val("dType"); d.qte=val("dQte"); }
     if(r===1){ d.lieu=val("dLieu"); d.pu=num(val("dPu"))||""; d.qte=val("dQte"); if(val("dFin")&&val("dFin")>d.date) d.fin=val("dFin"); }
     if(r===2){ d.libelle=val("dLib"); d.pu=num(val("dPu"))||""; d.qte=val("dQte"); }
     if(!d.montant) return toast("Mets le montant");
+    if(r===1 && val("dFin") && val("dFin")<d.date) return toast("La date « Au » doit être après « Du »");
+    const was=dEdit; dEdit=null;
     $("#dFields").innerHTML=depFields(dRub,m); bindAuto();
-    saveM({...m,depenses:[...(m.depenses||[]),d]}); toast(`✓ ${money(d.montant)} ajouté — photographie le reçu avec 📷`);
+    if(was){ saveM({...m,depenses:(m.depenses||[]).map(x=>x.id===was?d:x)}); toast(`✓ Dépense modifiée (${money(d.montant)})`); }
+    else { saveM({...m,depenses:[...(m.depenses||[]),d]}); toast(`✓ ${money(d.montant)} ajouté — photographie le reçu avec 📷`); }
   };
+  const dc=document.getElementById("dCancel"); if(dc) dc.onclick=()=>{ dEdit=null; renderAll(); };
+  // modifier une dépense : on remplit le formulaire avec ses valeurs
+  S.querySelectorAll("[data-ded]").forEach(b=>b.onclick=()=>{ const e=deps.find(x=>x.id===b.dataset.ded); if(!e) return; dEdit=e.id; dRub=rubOf(e); renderAll();
+    // remplir le formulaire après le rendu (sinon les anciennes saisies reviennent)
+    const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=(v==null?"":v); };
+    ["dDate","dFin","dFin2","dLieu","dType","dQte","dPu","dLib","dMont"].forEach(id=>set(id,""));
+    set("dDate",e.date); set(rubOf(e)===1?"dFin":"dFin2",e.fin||(rubOf(e)===1?e.date:"")); set("dLieu",e.lieu); set("dType",e.type||(rubOf(e)===0?"Gasoil":"")); set("dQte",e.qte); set("dPu",e.pu); set("dLib",e.libelle); set("dMont",e.montant);
+    setTimeout(()=>{ const f=document.getElementById("dDate"); if(f){ f.scrollIntoView({block:"center"}); } },60); toast("Modifie puis appuie sur « ✓ Enregistrer la modification »"); });
   S.querySelectorAll("[data-did]").forEach(b=>b.onclick=async()=>{ const d=deps.find(x=>x.id===b.dataset.did);
     if(!await askConfirm(`Supprimer cette dépense de ${money(d.montant)} et son justificatif ?`)) return;
     for(const ph of rc(d.id)) await delPhoto(ph);
@@ -1557,11 +1572,11 @@ function justifPage(k,m,phs){
   const s0=by(0), s1=by(1), s2=by(2), sum=a=>a.reduce((s,d)=>s+num(d.montant),0);
   let y=Math.max(60,hy+5);
   y=section("CARBURANT VEHICULE (Lieu,Type de carburant)",y,["DATE","LIEU","TYPE DE CARBURANT","QUANTITE","MONTANT"],
-    s0.map(d=>[fr(d.date),(d.lieu||d.libelle||"")+J(d),d.type||"",d.qte?(String(d.qte).match(/[a-z]/i)?d.qte:d.qte+" L"):"",amt(d.montant)]),7,sum(s0));
+    s0.map(d=>[d.fin&&d.fin!==d.date?`${fr(d.date).slice(0,5)} au ${fr(d.fin).slice(0,5)}`:fr(d.date),(d.lieu||d.libelle||"")+J(d),d.type||"",d.qte?(String(d.qte).match(/[a-z]/i)?d.qte:d.qte+" L"):"",amt(d.montant)]),7,sum(s0));
   y=section("FRAIS DE SEJOUR",y,["DATE","LIEU DE SEJOUR","FORFAIT PAR JOUR","NOMBRE DE JOURS","MONTANT"],
     s1.map(d=>[d.fin&&d.fin!==d.date?`${fr(d.date).slice(0,5)} au ${fr(d.fin).slice(0,5)}`:fr(d.date),(d.lieu||d.libelle||"")+J(d),amt(d.pu),d.qte||"",amt(d.montant)]),6,sum(s1));
   y=section("DIVERSES DEPENSES",y,["DATE","DESIGNATION","PRIX UNITAIRE","QUANTITE","MONTANT"],
-    s2.map(d=>[fr(d.date),(d.libelle||d.lieu||d.cat||"")+J(d),amt(d.pu),d.qte||"",amt(d.montant)]),6,sum(s2));
+    s2.map(d=>[d.fin&&d.fin!==d.date?`${fr(d.date).slice(0,5)} au ${fr(d.fin).slice(0,5)}`:fr(d.date),(d.libelle||d.lieu||d.cat||"")+J(d),amt(d.pu),d.qte||"",amt(d.montant)]),6,sum(s2));
   const tot=totalDep(m), av=num(m.avance), diff=tot-av;
   const footTop=H-8-String((p&&p.footer)||FOOTER_DEFAUT).split("\n").slice(0,5).length*3.3-7;
   if(y+40>footTop-4){ piedDePage(k,p); doc.addPage(); enTete(k); y=36; }
