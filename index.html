@@ -2354,32 +2354,35 @@ function soVers(m,c){ // versements du client dans le mois m
   return t;
 }
 const soRow = (m,c) => ((fdmDoc(m).soldes)||[]).find(x=>x.cid===c.id) || {};
+const soEnl = (m,c) => ((fdmDoc(m).enl)||[]).filter(x=>x.cid===c.id).reduce((t,x)=>t+num(x.montant),0); // enlèvements (bons de livraison) du mois
+let enlEdit=null, enlPend=[];
 function soFin(m,c,depth=0){ // solde du client à la fin du mois m
   if(!c.mois || m<c.mois || depth>120) return null;
   const r=soRow(m,c); if(hasVal(r.solde)) return num(r.solde);
   const avant = m===c.mois ? num(c.depart) : soFin(prevMois(m),c,depth+1);
-  return avant==null ? null : avant-soVers(m,c);
+  return avant==null ? null : avant+soEnl(m,c)-soVers(m,c);
 }
 const soDebut = (m,c) => !c.mois||m<c.mois ? null : m===c.mois ? num(c.depart) : soFin(prevMois(m),c);
 function soLines(m){ return soClients().filter(c=>c.mois&&c.mois<=m).map(c=>{ const r=soRow(m,c), fin=soFin(m,c), compta=hasVal(r.compta)?num(r.compta):null;
-  return {c,debut:soDebut(m,c),vers:soVers(m,c),fin,corrige:hasVal(r.solde),compta,diff:compta==null||fin==null?null:fin-compta,obs:r.obs||""}; }); }
+  return {c,debut:soDebut(m,c),enl:soEnl(m,c),vers:soVers(m,c),fin,corrige:hasVal(r.solde),compta,diff:compta==null||fin==null?null:fin-compta,obs:r.obs||""}; }); }
 function soldesCard(m){
   const L=soLines(m), tot=L.reduce((s,x)=>s+(x.fin||0),0), C=soClients(), E=soCliEdit?C.find(x=>x.id===soCliEdit):null;
   const inp=(id,v,w,ph="")=>`<input id="${id}" inputmode="decimal" value="${esc(v)}" placeholder="${ph}" style="padding:7px 6px;width:${w}px">`;
   return `<div class="card" id="soCard">
     <div class="head" style="margin-bottom:${soOpen?10:0}px;cursor:pointer" id="soTog"><h2>👥 Suivi de solde client</h2><span class="muted"><b style="color:#c62828">${fmtN(tot)}</b> · ${L.length} client(s) ${soOpen?"▲":"▼"}</span></div>
     ${soOpen?`
-    ${L.length?`<p class="muted" style="margin:0 0 8px">Solde de fin ${esc(moisLabel(m).toLowerCase())} = solde du début du mois − versements du client trouvés dans ta fin de mois (recouvrements espèces, versements banque, chèques au nom du client).</p>
-    <div class="scroll"><table style="font-size:13px"><thead><tr><th>Client</th><th style="text-align:right">Début du mois</th><th style="text-align:right">Versements</th><th style="text-align:right">Solde client</th><th>Comptabilité</th><th>Observation</th><th style="text-align:right">Différence</th></tr></thead><tbody>
-      ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b></td><td style="text-align:right">${x.debut==null?"":fmtN(x.debut)}</td><td style="text-align:right;color:#0E7490">${x.vers?"− "+fmtN(x.vers):""}</td>
+    ${L.length?`<p class="muted" style="margin:0 0 8px">Solde de fin ${esc(moisLabel(m).toLowerCase())} = solde du début du mois <b>+ enlèvements</b> (bons de livraison) <b>− versements</b> du client (recouvrements espèces, versements banque, chèques au nom du client).</p>
+    <div class="scroll"><table style="font-size:13px"><thead><tr><th>Client</th><th style="text-align:right">Début du mois</th><th style="text-align:right">+ Enlèvements</th><th style="text-align:right">− Versements</th><th style="text-align:right">Solde client</th><th>Comptabilité</th><th>Observation</th><th style="text-align:right">Différence</th></tr></thead><tbody>
+      ${L.map(x=>`<tr><td><b>${esc(x.c.nom)}</b></td><td style="text-align:right">${x.debut==null?"":fmtN(x.debut)}</td><td style="text-align:right;color:#b45309">${x.enl?"+ "+fmtN(x.enl):""}</td><td style="text-align:right;color:#0E7490">${x.vers?"− "+fmtN(x.vers):""}</td>
         <td style="text-align:right">${inp("soF_"+x.c.id,x.corrige?soRow(m,x.c).solde:(x.fin==null?"":Math.round(x.fin)),110)}${x.corrige?`<div class="muted" style="font-size:11px">corrigé à la main</div>`:""}</td>
         <td>${inp("soK_"+x.c.id,x.compta==null?"":x.compta,110,"compta")}</td><td><input id="soO_${x.c.id}" value="${esc(x.obs)}" style="padding:7px 6px;min-width:120px"></td>
         <td style="text-align:right;color:${x.diff?"#c62828":"inherit"}">${x.diff==null?"":fmtN(x.diff)}</td></tr>`).join("")}
-      <tr style="font-weight:700"><td>TOTAL</td><td></td><td style="text-align:right;color:#0E7490">${L.some(x=>x.vers)?"− "+fmtN(L.reduce((s,x)=>s+x.vers,0)):""}</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr>
+      <tr style="font-weight:700"><td>TOTAL</td><td></td><td style="text-align:right;color:#b45309">${L.some(x=>x.enl)?"+ "+fmtN(L.reduce((s,x)=>s+x.enl,0)):""}</td><td style="text-align:right;color:#0E7490">${L.some(x=>x.vers)?"− "+fmtN(L.reduce((s,x)=>s+x.vers,0)):""}</td><td style="text-align:right;color:#c62828">${fmtN(tot)}</td><td colspan="3"></td></tr>
     </tbody></table></div>
     <p class="muted" style="margin:6px 0 0">Pour corriger un solde à la main, change le chiffre : les mois suivants partiront de ta correction. Efface-le pour revenir au calcul.</p>
     <div class="actions" style="margin-top:12px"><button class="btn" id="soPdf">📤 Suivi de solde client (PDF)</button><button class="btn sec" id="soXls">⬇ Excel</button></div>`
     :`<div class="muted">${C.length?"Aucun client suivi pour ce mois (vérifie le mois de départ des clients).":"Ajoute d'abord tes clients et leur solde de départ ci-dessous."}</div>`}
+    ${enlCard(m)}
     <div class="head" style="margin:16px 0 6px;cursor:pointer" id="soCliTog"><h2>⚙ Clients suivis et solde de départ</h2><span class="muted">${C.length} ${soCliOpen||!C.length?"▲":"▼"}</span></div>
     ${soCliOpen||!C.length?`
       ${C.length?`<div class="scroll"><table><tbody>${C.map(c=>`<tr${E&&E.id===c.id?' style="background:#fff8e1"':""}><td><b>${esc(c.nom)}</b><div class="muted">départ : ${hasVal(c.depart)?fmtN(c.depart)+" F":"<b style=\"color:#c62828\">à renseigner</b>"} au début de ${esc(moisLabel(c.mois||"").toLowerCase()||"?")}</div></td>
@@ -2396,8 +2399,55 @@ function soldesCard(m){
     `:""}
   </div>`;
 }
+function enlCard(m){
+  const C=soClients(); if(!C.length) return "";
+  const L=[...(fdmDoc(m).enl||[])].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))), E=enlEdit?L.find(x=>x.id===enlEdit):null, tot=L.reduce((t,x)=>t+num(x.montant),0);
+  const d0=E?E.date:(today().startsWith(m)?today():fdmFin(m)), ph=photosBy[fdmPar(m)]||[];
+  return `<div id="enlCard" style="margin-top:16px;padding:12px;border:1px solid #FDE68A;border-radius:12px;background:var(--goldl)">
+    <div class="head" style="margin-bottom:8px"><h2>🚚 Enlèvements (bons de livraison)</h2><span class="muted"><b>${fmtN(tot)}</b> · ${L.length} BL</span></div>
+    ${E?`<div class="muted" style="margin-bottom:6px">✏ Modification du BL ${esc(E.bl||"")} du ${fr(E.date)}</div>`:""}
+    <div class="row"><div><label>Date</label><input type="date" id="enlD" min="${m}-01" max="${fdmFin(m)}" value="${esc(d0)}"></div><div><label>Client</label><select id="enlC"><option value="">— choisir —</option>${C.map(c=>`<option value="${esc(c.id)}" ${E&&E.cid===c.id?"selected":""}>${esc(c.nom)}</option>`).join("")}</select></div></div>
+    <div class="row mt"><div><label>N° du bon de livraison</label><input id="enlB" value="${esc(E?E.bl||"":"")}" placeholder="ex. BL 0458"></div><div><label>Montant (FCFA)</label><input id="enlM" inputmode="decimal" value="${esc(E?E.montant:"")}"></div></div>
+    <div class="mt"><label>Produits / observation (facultatif)</label><input id="enlO" value="${esc(E?E.obs||"":"")}" placeholder="ex. 20 cartons KARA"></div>
+    <div id="enlHint" style="margin-top:8px"></div>
+    <div class="actions" style="margin-top:8px;align-items:center"><button class="btn sec sm" id="enlPhCam">📷 Photo du BL</button><button class="btn ghost sm" id="enlPhGal">🖼 Galerie</button><span class="muted" id="enlPhN">${enlPend.length?`✓ ${enlPend.length} photo(s) prête(s)`:""}</span><input type="file" id="enlPhIn" accept="image/*" multiple style="display:none"></div>
+    <div class="actions" style="margin-top:8px"><button class="btn" id="enlAdd">${E?"✓ Enregistrer le BL":"+ Ajouter l'enlèvement"}</button>${E?`<button class="btn ghost" id="enlCancel">Annuler</button>`:""}</div>
+    ${L.map(x=>{ const c=C.find(y=>y.id===x.cid), p2=ph.filter(y=>y.dep===x.id); return `<div class="fdmLine"${E&&E.id===x.id?' style="background:#fff8e1"':""}>
+      <div style="display:flex;justify-content:space-between;gap:10px"><div><span class="muted">${fr(x.date)}</span> · <b>${esc(c?c.nom:x.client||"?")}</b>${x.bl?` · ${/^\s*bl/i.test(x.bl)?"":"BL "}${esc(x.bl)}`:""}${x.obs?`<div class="muted">${esc(x.obs)}</div>`:""}</div><div style="font-weight:800;white-space:nowrap">${fmtN(x.montant)}</div></div>
+      ${p2.length?`<div class="phgrid" style="grid-template-columns:repeat(auto-fill,minmax(60px,1fr));margin-top:6px">${p2.map(y=>`<img src="${y.data}" data-phid="${esc(y.id)}" alt="" style="height:60px">`).join("")}</div>`:""}
+      <div class="actions" style="margin-top:6px"><button class="btn sec sm" data-enled="${esc(x.id)}">✏ Modifier</button><button class="btn ghost sm" data-phcam="1" data-dep="${esc(x.id)}">📷 Photo</button><button class="btn danger sm" data-enldel="${esc(x.id)}">🗑 Supprimer</button></div></div>`; }).join("")}
+    ${L.length?"":`<div class="muted" style="margin-top:8px">Aucun enlèvement ce mois-ci.</div>`}
+  </div>`;
+}
+function bindEnl(m){
+  const add=document.getElementById("enlAdd"); if(!add) return;
+  const hint=()=>{ const c=soClients().find(x=>x.id===val("enlC")), h=document.getElementById("enlHint"); if(!h) return; if(!c){ h.innerHTML=""; return; }
+    const old=enlEdit?(fdmDoc(m).enl||[]).find(x=>x.id===enlEdit):null, cur=(soFin(m,c)||0)-(old&&old.cid===c.id?num(old.montant):0), v=num(val("enlM"));
+    h.innerHTML=`<div class="banner" style="margin:0;background:#E6F8FB;border-color:#A5E8F3;color:#0F172A">👥 <b>${esc(c.nom)}</b> : solde ${fmtN(cur)} F${v?` → <b>${fmtN(cur+v)} F</b> après cet enlèvement`:""}</div>`; };
+  $("#enlC").onchange=hint; $("#enlM").oninput=hint; hint();
+  const pin=$("#enlPhIn"), pick=cam=>{ if(cam) pin.setAttribute("capture","environment"); else pin.removeAttribute("capture"); pin.click(); };
+  $("#enlPhCam").onclick=()=>pick(true); $("#enlPhGal").onclick=()=>pick(false);
+  pin.onchange=e=>{ enlPend=[...enlPend,...(e.target.files||[])].slice(0,6); e.target.value=""; $("#enlPhN").textContent=`✓ ${enlPend.length} photo(s) prête(s)`; };
+  add.onclick=()=>{ const date=val("enlD"), cid=val("enlC"), mt=num(val("enlM"));
+    if(!date) return toast("Mets la date"); if(date<m+"-01"||date>fdmFin(m)) return toast(`La date doit être dans ${moisLabel(m).toLowerCase()}`);
+    if(!cid) return toast("Choisis le client"); if(!mt) return toast("Mets le montant du bon de livraison");
+    const c=soClients().find(x=>x.id===cid), d=fdmDoc(m), L=[...(d.enl||[])], old=enlEdit?L.find(x=>x.id===enlEdit):null;
+    const x={id:old?old.id:uid("e"),date,cid,client:c.nom,bl:val("enlB"),montant:String(mt),obs:val("enlO")};
+    if(old) L[L.indexOf(old)]=x; else L.push(x);
+    enlEdit=null; saveFdm({...d,enl:L});
+    if(enlPend.length){ const f=enlPend; enlPend=[]; addPhotos(f,fdmPar(m),x.id); }
+    ["enlB","enlM","enlO"].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=""; });
+    toast(`Solde de ${c.nom} : ${fmtN(soFin(m,c))} F ✓`); };
+  const cx=document.getElementById("enlCancel"); if(cx) cx.onclick=()=>{ enlEdit=null; renderFinMois(); };
+  document.querySelectorAll("[data-enled]").forEach(b=>b.onclick=()=>{ enlEdit=b.dataset.enled; renderFinMois(); const x=(fdmDoc(m).enl||[]).find(y=>y.id===enlEdit);
+    if(x){ $("#enlD").value=x.date; $("#enlC").value=x.cid; $("#enlB").value=x.bl||""; $("#enlM").value=x.montant; $("#enlO").value=x.obs||""; hint(); }
+    const c=document.getElementById("enlCard"); if(c) c.scrollIntoView({block:"start"}); });
+  document.querySelectorAll("[data-enldel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer ce bon de livraison ? Le solde du client sera recalculé.")) return;
+    const d=fdmDoc(m); if(enlEdit===b.dataset.enldel) enlEdit=null; saveFdm({...d,enl:(d.enl||[]).filter(x=>x.id!==b.dataset.enldel)}); for(const ph of (photosBy[fdmPar(m)]||[]).filter(x=>x.dep===b.dataset.enldel)) delPhoto(ph); });
+}
 function bindSoldes(m){
   const tg=document.getElementById("soTog"); if(!tg) return;
+  bindEnl(m);
   tg.onclick=()=>{ soOpen=!soOpen; renderFinMois(); if(soOpen) setTimeout(()=>{ const c=document.getElementById("soCard"); c&&c.scrollIntoView({block:"start"}); },50); };
   if(!soOpen) return;
   const ct=document.getElementById("soCliTog"); if(ct) ct.onclick=()=>{ soCliOpen=!soCliOpen; soCliEdit=null; renderFinMois(); };
@@ -2563,6 +2613,7 @@ const ACTIONS=[
     ["🔧","Entretien véhicule",()=>goFdmSec("veh")],
     ["💵","Recouvrement espèces",()=>goFdmSec("rec")],
     ["🏦","Versement banque client",()=>goFdmSec("banq")],
+    ["🚚","Enlèvement client (BL)",()=>{ fdmMonth=today().slice(0,7); fdmView="so"; soOpen=true; enlEdit=null; if(tab!=="fdm") goTab("fdm"); else renderFinMois(); setTimeout(()=>{ const c=document.getElementById("enlCard"); if(c) c.scrollIntoView({block:"start"}); },150); }],
     ["📝","Chèque encaissé",()=>goFdmSec("chq")]]],
   ["Demandes",[
     ["📦","Demande d'approvisionnement",()=>{ apOpen=true; apEdit=null; mOpen=null; mEdit=null; goTab("missions"); setTimeout(()=>{ const c=document.getElementById("apCard"); c&&c.scrollIntoView({block:"start"}); },150); }],
