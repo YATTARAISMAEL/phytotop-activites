@@ -2355,7 +2355,7 @@ function soVers(m,c){ // versements du client dans le mois m
 }
 const soRow = (m,c) => ((fdmDoc(m).soldes)||[]).find(x=>x.cid===c.id) || {};
 const soEnl = (m,c) => ((fdmDoc(m).enl)||[]).filter(x=>x.cid===c.id).reduce((t,x)=>t+num(x.montant),0); // enlèvements (bons de livraison) du mois
-let enlEdit=null, enlPend=[];
+let enlEdit=null, enlPend=[], enlRows=null; // enlRows : lignes produits du BL en cours de saisie
 function soFin(m,c,depth=0){ // solde du client à la fin du mois m
   if(!c.mois || m<c.mois || depth>120) return null;
   const r=soRow(m,c); if(hasVal(r.solde)) return num(r.solde);
@@ -2407,13 +2407,23 @@ function enlCard(m){
     <div class="head" style="margin-bottom:8px"><h2>🚚 Enlèvements (bons de livraison)</h2><span class="muted"><b>${fmtN(tot)}</b> · ${L.length} BL</span></div>
     ${E?`<div class="muted" style="margin-bottom:6px">✏ Modification du BL ${esc(E.bl||"")} du ${fr(E.date)}</div>`:""}
     <div class="row"><div><label>Date</label><input type="date" id="enlD" min="${m}-01" max="${fdmFin(m)}" value="${esc(d0)}"></div><div><label>Client</label><select id="enlC"><option value="">— choisir —</option>${C.map(c=>`<option value="${esc(c.id)}" ${E&&E.cid===c.id?"selected":""}>${esc(c.nom)}</option>`).join("")}</select></div></div>
-    <div class="row mt"><div><label>N° du bon de livraison</label><input id="enlB" value="${esc(E?E.bl||"":"")}" placeholder="ex. BL 0458"></div><div><label>Montant (FCFA)</label><input id="enlM" inputmode="decimal" value="${esc(E?E.montant:"")}"></div></div>
-    <div class="mt"><label>Produits / observation (facultatif)</label><input id="enlO" value="${esc(E?E.obs||"":"")}" placeholder="ex. 20 cartons KARA"></div>
+    <div class="row mt"><div><label>N° du bon de livraison</label><input id="enlB" value="${esc(E?E.bl||"":"")}" placeholder="ex. 006815"></div><div><label>Dépôt de livraison</label><input id="enlDep" value="${esc(E?E.depot||"":"")}" placeholder="ex. Inove Phyto"></div></div>
+    <label class="mt" style="display:block">Produits livrés</label>
+    <datalist id="enlProd">${[...new Set(finmois.flatMap(x=>(x.enl||[]).flatMap(e=>(e.lignes||[]).map(l=>l.des))).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
+    <div id="enlRows">${(enlRows||[]).map((l,i)=>`<div class="row" style="margin-top:6px;align-items:flex-end;gap:6px">
+      <div style="flex:2 1 140px"><input id="enl_des_${i}" data-el="des" data-i="${i}" list="enlProd" value="${esc(l.des)}" placeholder="Désignation"></div>
+      <div style="flex:1 1 70px"><input id="enl_qte_${i}" data-el="qte" data-i="${i}" inputmode="decimal" value="${esc(l.qte)}" placeholder="Qté"></div>
+      <div style="flex:1 1 80px"><input id="enl_pu_${i}" data-el="pu" data-i="${i}" inputmode="decimal" value="${esc(l.pu)}" placeholder="Prix unit."></div>
+      <div style="flex:1 1 90px;text-align:right;font-weight:700;padding-bottom:10px" data-elmt="${i}">${num(l.qte)*num(l.pu)?fmtN(num(l.qte)*num(l.pu)):""}</div>
+      <div style="flex:0 0 auto"><button class="x" data-eldel="${i}" title="Retirer">×</button></div></div>`).join("")}</div>
+    <div class="actions" style="margin-top:6px"><button class="btn ghost sm" id="enlRowAdd">+ Ligne produit</button></div>
+    <div class="row mt" style="align-items:center"><div><label>Montant total (FCFA)</label><input id="enlM" inputmode="decimal" value="${esc(E?E.montant:"")}" placeholder="calculé avec les produits"></div></div>
+    <div class="mt"><label>Observation (facultatif)</label><input id="enlO" value="${esc(E?E.obs||"":"")}"></div>
     <div id="enlHint" style="margin-top:8px"></div>
     <div class="actions" style="margin-top:8px;align-items:center"><button class="btn sec sm" id="enlPhCam">📷 Photo du BL</button><button class="btn ghost sm" id="enlPhGal">🖼 Galerie</button><span class="muted" id="enlPhN">${enlPend.length?`✓ ${enlPend.length} photo(s) prête(s)`:""}</span><input type="file" id="enlPhIn" accept="image/*" multiple style="display:none"></div>
     <div class="actions" style="margin-top:8px"><button class="btn" id="enlAdd">${E?"✓ Enregistrer le BL":"+ Ajouter l'enlèvement"}</button>${E?`<button class="btn ghost" id="enlCancel">Annuler</button>`:""}</div>
     ${L.map(x=>{ const c=C.find(y=>y.id===x.cid), p2=ph.filter(y=>y.dep===x.id); return `<div class="fdmLine"${E&&E.id===x.id?' style="background:#fff8e1"':""}>
-      <div style="display:flex;justify-content:space-between;gap:10px"><div><span class="muted">${fr(x.date)}</span> · <b>${esc(c?c.nom:x.client||"?")}</b>${x.bl?` · ${/^\s*bl/i.test(x.bl)?"":"BL "}${esc(x.bl)}`:""}${x.obs?`<div class="muted">${esc(x.obs)}</div>`:""}</div><div style="font-weight:800;white-space:nowrap">${fmtN(x.montant)}</div></div>
+      <div style="display:flex;justify-content:space-between;gap:10px"><div><span class="muted">${fr(x.date)}</span> · <b>${esc(c?c.nom:x.client||"?")}</b>${x.bl?` · ${/^\s*bl/i.test(x.bl)?"":"BL "}${esc(x.bl)}`:""}${x.depot?`<div class="muted">Dépôt : ${esc(x.depot)}</div>`:""}${(x.lignes||[]).length?`<div class="muted">${x.lignes.map(l=>`${esc(l.des)} : ${fmtN(l.qte)} × ${fmtN(l.pu)}`).join(" · ")}</div>`:""}${x.obs?`<div class="muted">${esc(x.obs)}</div>`:""}</div><div style="font-weight:800;white-space:nowrap">${fmtN(x.montant)}</div></div>
       ${p2.length?`<div class="phgrid" style="grid-template-columns:repeat(auto-fill,minmax(60px,1fr));margin-top:6px">${p2.map(y=>`<img src="${y.data}" data-phid="${esc(y.id)}" alt="" style="height:60px">`).join("")}</div>`:""}
       <div class="actions" style="margin-top:6px"><button class="btn sec sm" data-enled="${esc(x.id)}">✏ Modifier</button><button class="btn ghost sm" data-phcam="1" data-dep="${esc(x.id)}">📷 Photo</button><button class="btn danger sm" data-enldel="${esc(x.id)}">🗑 Supprimer</button></div></div>`; }).join("")}
     ${L.length?"":`<div class="muted" style="margin-top:8px">Aucun enlèvement ce mois-ci.</div>`}
@@ -2424,6 +2434,18 @@ function bindEnl(m){
   const hint=()=>{ const c=soClients().find(x=>x.id===val("enlC")), h=document.getElementById("enlHint"); if(!h) return; if(!c){ h.innerHTML=""; return; }
     const old=enlEdit?(fdmDoc(m).enl||[]).find(x=>x.id===enlEdit):null, cur=(soFin(m,c)||0)-(old&&old.cid===c.id?num(old.montant):0), v=num(val("enlM"));
     h.innerHTML=`<div class="banner" style="margin:0;background:#E6F8FB;border-color:#A5E8F3;color:#0F172A">👥 <b>${esc(c.nom)}</b> : solde ${fmtN(cur)} F${v?` → <b>${fmtN(cur+v)} F</b> après cet enlèvement`:""}</div>`; };
+  if(!enlRows) enlRows=[{des:"",qte:"",pu:""}];
+  const rowsFromDom=()=>{ document.querySelectorAll("#enlRows [data-el]").forEach(e=>{ const r=enlRows[+e.dataset.i]; if(r) r[e.dataset.el]=e.value; }); };
+  const total=()=>{ rowsFromDom(); const t=enlRows.reduce((s2,l)=>s2+num(l.qte)*num(l.pu),0);
+    enlRows.forEach((l,i)=>{ const c=document.querySelector(`[data-elmt="${i}"]`); if(c) c.textContent=num(l.qte)*num(l.pu)?fmtN(num(l.qte)*num(l.pu)):""; });
+    if(t) $("#enlM").value=t; hint(); };
+  // redessiner sans perdre l'en-tête du BL (date, client, n°, dépôt, montant, observation)
+  const reEnl=()=>{ const keep={}; ["enlD","enlC","enlB","enlDep","enlM","enlO"].forEach(id=>{ const e=document.getElementById(id); if(e) keep[id]=e.value; });
+    renderFinMois(); for(const id in keep){ const e=document.getElementById(id); if(e) e.value=keep[id]; } const c=document.getElementById("enlC"); if(c) c.dispatchEvent(new Event("change")); };
+  if(!document.querySelector("#enlRows [data-el]")){ reEnl(); return; }
+  document.querySelectorAll("#enlRows [data-el]").forEach(e=>e.oninput=total);
+  $("#enlRowAdd").onclick=()=>{ rowsFromDom(); enlRows.push({des:"",qte:"",pu:""}); reEnl(); const L2=document.querySelectorAll('#enlRows [data-el="des"]'); if(L2.length) L2[L2.length-1].focus(); };
+  document.querySelectorAll("[data-eldel]").forEach(b=>b.onclick=()=>{ rowsFromDom(); enlRows.splice(+b.dataset.eldel,1); if(!enlRows.length) enlRows=[{des:"",qte:"",pu:""}]; reEnl(); total(); });
   $("#enlC").onchange=hint; $("#enlM").oninput=hint; hint();
   const pin=$("#enlPhIn"), pick=cam=>{ if(cam) pin.setAttribute("capture","environment"); else pin.removeAttribute("capture"); pin.click(); };
   $("#enlPhCam").onclick=()=>pick(true); $("#enlPhGal").onclick=()=>pick(false);
@@ -2432,15 +2454,17 @@ function bindEnl(m){
     if(!date) return toast("Mets la date"); if(date<m+"-01"||date>fdmFin(m)) return toast(`La date doit être dans ${moisLabel(m).toLowerCase()}`);
     if(!cid) return toast("Choisis le client"); if(!mt) return toast("Mets le montant du bon de livraison");
     const c=soClients().find(x=>x.id===cid), d=fdmDoc(m), L=[...(d.enl||[])], old=enlEdit?L.find(x=>x.id===enlEdit):null;
-    const x={id:old?old.id:uid("e"),date,cid,client:c.nom,bl:val("enlB"),montant:String(mt),obs:val("enlO")};
+    rowsFromDom(); const lignes=enlRows.filter(l=>l.des.trim()||num(l.qte)||num(l.pu)).map(l=>({des:l.des.trim(),qte:String(num(l.qte)),pu:String(num(l.pu))}));
+    const x={id:old?old.id:uid("e"),date,cid,client:c.nom,bl:val("enlB"),depot:val("enlDep"),lignes,montant:String(mt),obs:val("enlO")};
     if(old) L[L.indexOf(old)]=x; else L.push(x);
     enlEdit=null; saveFdm({...d,enl:L});
     if(enlPend.length){ const f=enlPend; enlPend=[]; addPhotos(f,fdmPar(m),x.id); }
-    ["enlB","enlM","enlO"].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=""; });
+    ["enlB","enlM","enlO","enlDep"].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=""; }); enlRows=null; renderFinMois();
     toast(`Solde de ${c.nom} : ${fmtN(soFin(m,c))} F ✓`); };
-  const cx=document.getElementById("enlCancel"); if(cx) cx.onclick=()=>{ enlEdit=null; renderFinMois(); };
-  document.querySelectorAll("[data-enled]").forEach(b=>b.onclick=()=>{ enlEdit=b.dataset.enled; renderFinMois(); const x=(fdmDoc(m).enl||[]).find(y=>y.id===enlEdit);
-    if(x){ $("#enlD").value=x.date; $("#enlC").value=x.cid; $("#enlB").value=x.bl||""; $("#enlM").value=x.montant; $("#enlO").value=x.obs||""; hint(); }
+  const cx=document.getElementById("enlCancel"); if(cx) cx.onclick=()=>{ enlEdit=null; enlRows=null; renderFinMois(); };
+  document.querySelectorAll("[data-enled]").forEach(b=>b.onclick=()=>{ enlEdit=b.dataset.enled; const x=(fdmDoc(m).enl||[]).find(y=>y.id===enlEdit);
+    enlRows=x&&(x.lignes||[]).length?x.lignes.map(l=>({...l})):[{des:"",qte:"",pu:""}]; renderFinMois();
+    if(x){ $("#enlD").value=x.date; $("#enlC").value=x.cid; $("#enlB").value=x.bl||""; $("#enlDep").value=x.depot||""; $("#enlM").value=x.montant; $("#enlO").value=x.obs||""; const h=document.getElementById("enlHint"); if(h) $("#enlC").dispatchEvent(new Event("change")); }
     const c=document.getElementById("enlCard"); if(c) c.scrollIntoView({block:"start"}); });
   document.querySelectorAll("[data-enldel]").forEach(b=>b.onclick=async()=>{ if(!await askConfirm("Supprimer ce bon de livraison ? Le solde du client sera recalculé.")) return;
     const d=fdmDoc(m); if(enlEdit===b.dataset.enldel) enlEdit=null; saveFdm({...d,enl:(d.enl||[]).filter(x=>x.id!==b.dataset.enldel)}); for(const ph of (photosBy[fdmPar(m)]||[]).filter(x=>x.dep===b.dataset.enldel)) delPhoto(ph); });
